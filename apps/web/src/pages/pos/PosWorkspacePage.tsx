@@ -531,35 +531,37 @@ export function PosWorkspacePage() {
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <div className="flex items-center gap-1">
-                          <select
-                            value={line.unitId}
-                            onChange={(e) => {
-                              const nextUnit = line.medicine.units.find(
-                                (u) => u.unitId === e.target.value,
-                              );
-                              if (!nextUnit) return;
-                              setCart((p) =>
-                                p.map((c, i) =>
-                                  i === idx
-                                    ? {
-                                        ...c,
-                                        unitId: nextUnit.unitId,
-                                        unitCode: nextUnit.code,
-                                        factorToBase: nextUnit.factorToBase,
-                                      }
-                                    : c,
-                                ),
-                              );
-                            }}
-                            className="rounded border bg-card px-1.5 py-1 text-[11px]"
-                          >
-                            {line.medicine.units.map((u) => (
-                              <option key={u.unitId} value={u.unitId}>
-                                {u.code} (×{u.factorToBase})
-                              </option>
-                            ))}
-                          </select>
+                        <div className="flex flex-wrap items-center gap-1">
+                          {line.medicine.units.map((u) => {
+                            const active = u.unitId === line.unitId;
+                            return (
+                              <button
+                                key={u.unitId}
+                                type="button"
+                                onClick={() =>
+                                  setCart((p) =>
+                                    p.map((c, i) =>
+                                      i === idx
+                                        ? {
+                                            ...c,
+                                            unitId: u.unitId,
+                                            unitCode: u.code,
+                                            factorToBase: u.factorToBase,
+                                          }
+                                        : c,
+                                    ),
+                                  )
+                                }
+                                className={`rounded-md border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                                  active
+                                    ? 'border-secondary bg-secondary text-white'
+                                    : 'border-input bg-card text-muted-foreground hover:border-secondary hover:text-primary'
+                                }`}
+                              >
+                                {u.factorToBase === 1 ? `1 ${u.code}` : `${u.code} (×${u.factorToBase})`}
+                              </button>
+                            );
+                          })}
 
                           {line.medicine.batches.length > 1 && (
                             <select

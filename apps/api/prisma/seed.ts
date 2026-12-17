@@ -394,6 +394,98 @@ async function seedDemoData(branchId: string, adminRoleId: string, cashierRoleId
     }
   }
 
+  const boxUnit = await prisma.medicineUnit.findUniqueOrThrow({ where: { code: 'BOX' } });
+  const btlUnit = await prisma.medicineUnit.findUniqueOrThrow({ where: { code: 'BTL' } });
+  const vialUnit = await prisma.medicineUnit.findUniqueOrThrow({ where: { code: 'VIAL' } });
+  const packUnit = await prisma.medicineUnit.findUniqueOrThrow({ where: { code: 'PACK' } });
+
+  const extraMeds = [
+    { sku: 'DEMO-BRF-400', brandName: '[DEMO] Brufen 400mg', genericName: 'Ibuprofen', dosageForm: 'Tablet', strength: '400mg', unitId: tabUnit.id, buy: 6, sell: 10, hasStrip: true },
+    { sku: 'DEMO-GLC-500', brandName: '[DEMO] Glucophage 500mg', genericName: 'Metformin HCl', dosageForm: 'Tablet', strength: '500mg', unitId: tabUnit.id, buy: 4, sell: 7, hasStrip: true },
+    { sku: 'DEMO-FLG-400', brandName: '[DEMO] Flagyl 400mg', genericName: 'Metronidazole', dosageForm: 'Tablet', strength: '400mg', unitId: tabUnit.id, buy: 3.5, sell: 6, hasStrip: true },
+    { sku: 'DEMO-DSP-300', brandName: '[DEMO] Disprin 300mg', genericName: 'Aspirin', dosageForm: 'Tablet', strength: '300mg', unitId: tabUnit.id, buy: 2, sell: 4, hasStrip: true },
+    { sku: 'DEMO-CPL-SYR', brandName: '[DEMO] Calpol Syrup 120ml', genericName: 'Paracetamol', dosageForm: 'Syrup', strength: '120mg/5ml', unitId: btlUnit.id, buy: 95, sell: 135, hasStrip: false },
+    { sku: 'DEMO-INS-MIX', brandName: '[DEMO] Mixtard 30/70 Vial', genericName: 'Insulin Human', dosageForm: 'Injection', strength: '100 IU/ml', unitId: vialUnit.id, buy: 850, sell: 1050, hasStrip: false },
+    { sku: 'DEMO-PLF-OINT', brandName: '[DEMO] Polyfax Skin Ointment', genericName: 'Polymyxin B + Bacitracin', dosageForm: 'Ointment', strength: '20g', unitId: packUnit.id, buy: 75, sell: 110, hasStrip: false },
+  ];
+
+  for (const em of extraMeds) {
+    const m = await prisma.medicine.upsert({
+      where: { sku: em.sku },
+      update: {},
+      create: {
+        sku: em.sku,
+        brandName: em.brandName,
+        genericName: em.genericName,
+        dosageForm: em.dosageForm,
+        strength: em.strength,
+        categoryId: catAnalgesic.id,
+        manufacturerId: mfgGsk.id,
+        baseUnitId: em.unitId,
+        reorderLevel: 30,
+        defaultPurchasePrice: em.buy,
+        defaultRetailPrice: em.sell,
+        isDemo: true,
+      },
+    });
+
+    if (em.hasStrip) {
+      await prisma.medicineUnitConversion.upsert({
+        where: {
+          medicineId_fromUnitId_toUnitId: {
+            medicineId: m.id,
+            fromUnitId: stripUnit.id,
+            toUnitId: em.unitId,
+          },
+        },
+        update: {},
+        create: {
+          medicineId: m.id,
+          fromUnitId: stripUnit.id,
+          toUnitId: em.unitId,
+          conversionFactor: 10,
+          isDefaultSale: false,
+        },
+      });
+      await prisma.medicineUnitConversion.upsert({
+        where: {
+          medicineId_fromUnitId_toUnitId: {
+            medicineId: m.id,
+            fromUnitId: boxUnit.id,
+            toUnitId: em.unitId,
+          },
+        },
+        update: {},
+        create: {
+          medicineId: m.id,
+          fromUnitId: boxUnit.id,
+          toUnitId: em.unitId,
+          conversionFactor: 100,
+          isDefaultSale: false,
+        },
+      });
+    }
+
+    const hasBatch = await prisma.medicineBatch.findFirst({ where: { branchId, medicineId: m.id } });
+    if (!hasBatch) {
+      await prisma.medicineBatch.create({
+        data: {
+          branchId,
+          medicineId: m.id,
+          batchNumber: `B-${em.sku.slice(-3)}-26`,
+          mfgDate: new Date('2026-01-01T00:00:00.000Z'),
+          expiryDate: new Date('2027-12-31T00:00:00.000Z'),
+          purchasePrice: em.buy,
+          salePrice: em.sell,
+          wholesalePrice: em.buy,
+          specialPrice: em.sell,
+          receivedQuantity: 200,
+          quantityAvailable: 200,
+        },
+      });
+    }
+  }
+
   console.log('✅ Development-only [DEMO] seed records inserted safely (Argon2id hashed).');
 }
 
