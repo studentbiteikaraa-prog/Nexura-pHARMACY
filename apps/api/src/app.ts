@@ -16,6 +16,7 @@ import { createApiRouter } from './routes/index.js';
 export function createApp(db: PrismaClient = defaultPrisma) {
   const app = express();
 
+  app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(helmet());
   app.use(cors(corsOptions));
