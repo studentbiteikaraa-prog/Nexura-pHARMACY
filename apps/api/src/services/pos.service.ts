@@ -8,6 +8,7 @@ import type {
   SalesReturnInput,
 } from '@pharmacy-erp/shared';
 import { Prisma, type PrismaClient } from '@prisma/client';
+import { Decimal } from '@prisma/client/runtime/library';
 import { prisma as defaultPrisma } from '../config/database.js';
 import { ApiError } from '../utils/apiError.js';
 import {
@@ -21,7 +22,7 @@ import { postJournalEntryTx } from './accounting.service.js';
 import { getPharmacySettings } from './pharmacySettings.service.js';
 import type { ActorContext } from './inventory.service.js';
 
-function toNum(v: Prisma.Decimal | number | string | null | undefined): number {
+function toNum(v: Decimal | number | string | null | undefined): number {
   if (v === null || v === undefined) return 0;
   return Number(v);
 }
@@ -54,7 +55,7 @@ async function ensureCashAccount(
       branchId,
       name,
       accountType,
-      currentBalance: new Prisma.Decimal(0),
+      currentBalance: new Decimal(0),
       isActive: true,
     },
   });
@@ -281,22 +282,22 @@ export async function checkoutSale(
       }
     }
 
-    let subtotalDec = new Prisma.Decimal(0);
-    let lineDiscountSum = new Prisma.Decimal(0);
+    let subtotalDec = new Decimal(0);
+    let lineDiscountSum = new Decimal(0);
 
     const preparedItems: Array<{
       medicineId: string;
       unitId: string;
-      quantitySold: Prisma.Decimal;
+      quantitySold: Decimal;
       quantityBase: number;
-      unitPriceBase: Prisma.Decimal;
-      discount: Prisma.Decimal;
-      totalPrice: Prisma.Decimal;
+      unitPriceBase: Decimal;
+      discount: Decimal;
+      totalPrice: Decimal;
       slices: Array<{
         batchId: string;
         quantityBase: number;
-        unitCost: Prisma.Decimal;
-        totalCost: Prisma.Decimal;
+        unitCost: Decimal;
+        totalCost: Decimal;
       }>;
     }> = [];
 
@@ -348,11 +349,11 @@ export async function checkoutSale(
         );
       }
 
-      let grossLineDec = new Prisma.Decimal(0);
+      let grossLineDec = new Decimal(0);
       const itemSlices = allocation.slices.map((s) => {
         inTxDeducted.set(s.batchId, (inTxDeducted.get(s.batchId) ?? 0) + s.allocatedQtyBase);
-        const unitSell = new Prisma.Decimal(s.salePrice);
-        const unitCost = new Prisma.Decimal(s.purchasePrice);
+        const unitSell = new Decimal(s.salePrice);
+        const unitCost = new Decimal(s.purchasePrice);
         grossLineDec = grossLineDec.add(unitSell.mul(s.allocatedQtyBase));
         return {
           batchId: s.batchId,
@@ -362,8 +363,8 @@ export async function checkoutSale(
         };
       });
 
-      const lineDiscDec = new Prisma.Decimal(line.lineDiscount);
-      const netLineDec = Prisma.Decimal.max(new Prisma.Decimal(0), grossLineDec.sub(lineDiscDec));
+      const lineDiscDec = new Decimal(line.lineDiscount);
+      const netLineDec = Decimal.max(new Decimal(0), grossLineDec.sub(lineDiscDec));
       const effectiveUnitPrice = grossLineDec.div(line.quantity);
 
       subtotalDec = subtotalDec.add(grossLineDec);
@@ -372,7 +373,7 @@ export async function checkoutSale(
       preparedItems.push({
         medicineId: med.id,
         unitId: line.unitId,
-        quantitySold: new Prisma.Decimal(line.quantity),
+        quantitySold: new Decimal(line.quantity),
         quantityBase: qtyBase,
         unitPriceBase: effectiveUnitPrice,
         discount: lineDiscDec,
@@ -382,7 +383,7 @@ export async function checkoutSale(
     }
 
     const pharmacySettings = await getPharmacySettings(actor.branchId, tx);
-    let loyaltyDiscountDec = new Prisma.Decimal(0);
+    let loyaltyDiscountDec = new Decimal(0);
     const redeemPoints = input.loyaltyRedeemPoints ?? 0;
 
     if (redeemPoints > 0) {
@@ -411,27 +412,27 @@ export async function checkoutSale(
           `Customer only has ${currentPts} loyalty points available`,
         );
       }
-      loyaltyDiscountDec = new Prisma.Decimal(
+      loyaltyDiscountDec = new Decimal(
         Math.round(redeemPoints * pharmacySettings.loyalty.pkrPerPoint * 100) / 100,
       );
     }
 
     const totalDiscountDec = lineDiscountSum
-      .add(new Prisma.Decimal(input.invoiceDiscount))
+      .add(new Decimal(input.invoiceDiscount))
       .add(loyaltyDiscountDec);
-    const taxableBase = Prisma.Decimal.max(
-      new Prisma.Decimal(0),
+    const taxableBase = Decimal.max(
+      new Decimal(0),
       subtotalDec.sub(totalDiscountDec),
     );
-    const taxDec = taxableBase.mul(new Prisma.Decimal(input.taxRatePercent)).div(100);
+    const taxDec = taxableBase.mul(new Decimal(input.taxRatePercent)).div(100);
     const totalAmountDec = taxableBase.add(taxDec);
 
     const cashAndDigitalPaid = input.payments
       .filter((p) => p.paymentMethod !== 'CREDIT')
-      .reduce((sum, p) => sum.add(new Prisma.Decimal(p.amount)), new Prisma.Decimal(0));
+      .reduce((sum, p) => sum.add(new Decimal(p.amount)), new Decimal(0));
 
-    const remainingCredit = Prisma.Decimal.max(
-      new Prisma.Decimal(0),
+    const remainingCredit = Decimal.max(
+      new Decimal(0),
       totalAmountDec.sub(cashAndDigitalPaid),
     );
 
@@ -475,7 +476,7 @@ export async function checkoutSale(
         discount: totalDiscountDec,
         tax: taxDec,
         totalAmount: totalAmountDec,
-        paidAmount: Prisma.Decimal.min(totalAmountDec, cashAndDigitalPaid),
+        paidAmount: Decimal.min(totalAmountDec, cashAndDigitalPaid),
         status: 'COMPLETED',
         paymentStatus,
         idempotencyKey: input.idempotencyKey,
@@ -493,7 +494,7 @@ export async function checkoutSale(
           quantityBase: item.quantityBase,
           unitPrice: item.unitPriceBase,
           discount: item.discount,
-          tax: new Prisma.Decimal(0),
+          tax: new Decimal(0),
           totalPrice: item.totalPrice,
         },
       });
@@ -545,7 +546,7 @@ export async function checkoutSale(
         data: {
           saleId: sale.id,
           paymentMethod: pay.paymentMethod,
-          amount: new Prisma.Decimal(pay.amount),
+          amount: new Decimal(pay.amount),
           referenceNo: pay.referenceNo ?? null,
           idempotencyKey: crypto.randomUUID(),
           receivedById: actor.userId,
@@ -554,7 +555,7 @@ export async function checkoutSale(
 
       if (pay.paymentMethod === 'CASH' || pay.paymentMethod === 'MOBILE_WALLET') {
         const cashAcc = await ensureCashAccount(actor.branchId, 'CASH_DRAWER', tx);
-        const nextCashBal = cashAcc.currentBalance.add(new Prisma.Decimal(pay.amount));
+        const nextCashBal = cashAcc.currentBalance.add(new Decimal(pay.amount));
         await tx.cashAccount.update({
           where: { id: cashAcc.id },
           data: { currentBalance: nextCashBal },
@@ -565,7 +566,7 @@ export async function checkoutSale(
             cashAccountId: cashAcc.id,
             direction: 'IN',
             category: 'SALE',
-            amount: new Prisma.Decimal(pay.amount),
+            amount: new Decimal(pay.amount),
             balanceAfter: nextCashBal,
             referenceType: 'SALE',
             referenceId: sale.id,
@@ -575,7 +576,7 @@ export async function checkoutSale(
         });
       } else if (pay.paymentMethod === 'CARD' || pay.paymentMethod === 'BANK_TRANSFER') {
         const bankAcc = await ensureCashAccount(actor.branchId, 'BANK_ACCOUNT', tx);
-        const nextBankBal = bankAcc.currentBalance.add(new Prisma.Decimal(pay.amount));
+        const nextBankBal = bankAcc.currentBalance.add(new Decimal(pay.amount));
         await tx.cashAccount.update({
           where: { id: bankAcc.id },
           data: { currentBalance: nextBankBal },
@@ -586,7 +587,7 @@ export async function checkoutSale(
             cashAccountId: bankAcc.id,
             direction: 'IN',
             category: 'SALE',
-            amount: new Prisma.Decimal(pay.amount),
+            amount: new Decimal(pay.amount),
             balanceAfter: nextBankBal,
             bankRefNo: pay.referenceNo ?? null,
             referenceType: 'SALE',
@@ -691,7 +692,7 @@ export async function checkoutSale(
                 saleId: sale.id,
                 type: 'EARN',
                 points: earnedPts,
-                pkrValue: new Prisma.Decimal(
+                pkrValue: new Decimal(
                   Math.round(earnedPts * pharmacySettings.loyalty.pkrPerPoint * 100) / 100,
                 ),
                 notes: `Earned from invoice ${sale.invoiceNo}`,
@@ -801,11 +802,11 @@ export async function holdInvoice(
       customerId: input.customerId ?? null,
       cashierId: actor.userId,
       invoiceNo: generateDocNumber('HOLD'),
-      subtotal: new Prisma.Decimal(0),
-      discount: new Prisma.Decimal(input.invoiceDiscount),
-      tax: new Prisma.Decimal(0),
-      totalAmount: new Prisma.Decimal(0),
-      paidAmount: new Prisma.Decimal(0),
+      subtotal: new Decimal(0),
+      discount: new Decimal(input.invoiceDiscount),
+      tax: new Decimal(0),
+      totalAmount: new Decimal(0),
+      paidAmount: new Decimal(0),
       status: 'HELD',
       paymentStatus: 'UNPAID',
       idempotencyKey: input.idempotencyKey,
@@ -814,12 +815,12 @@ export async function holdInvoice(
         create: input.items.map((item) => ({
           medicineId: item.medicineId,
           unitId: item.unitId,
-          quantitySold: new Prisma.Decimal(item.quantity),
+          quantitySold: new Decimal(item.quantity),
           quantityBase: Math.max(1, Math.round(item.quantity)),
-          unitPrice: new Prisma.Decimal(0),
-          discount: new Prisma.Decimal(item.lineDiscount),
-          tax: new Prisma.Decimal(0),
-          totalPrice: new Prisma.Decimal(0),
+          unitPrice: new Decimal(0),
+          discount: new Decimal(item.lineDiscount),
+          tax: new Decimal(0),
+          totalPrice: new Decimal(0),
         })),
       },
     },
@@ -968,12 +969,12 @@ export async function processSalesReturn(
       );
     }
 
-    let totalRefundDec = new Prisma.Decimal(0);
+    let totalRefundDec = new Decimal(0);
     const preparedLines: Array<{
       saleItemId: string;
       batchId: string;
       quantityBase: number;
-      refundAmount: Prisma.Decimal;
+      refundAmount: Decimal;
       restocked: boolean;
     }> = [];
 
