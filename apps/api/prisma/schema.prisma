@@ -1,0 +1,1622 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum LanguageCode {
+  EN
+  UR
+}
+
+enum StockMovementType {
+  OPENING_STOCK
+  PURCHASE_IN
+  SALE_OUT
+  SALE_RETURN_IN
+  PURCHASE_RETURN_OUT
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  EXPIRED_WRITE_OFF
+  DAMAGED_QUARANTINE
+}
+
+enum StockReferenceType {
+  OPENING
+  PURCHASE
+  SALE
+  SALE_RETURN
+  PURCHASE_RETURN
+  ADJUSTMENT
+  EXPIRY_WRITE_OFF
+  DAMAGE_WRITE_OFF
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  BANK_TRANSFER
+  MOBILE_WALLET
+  CREDIT
+}
+
+enum SaleStatus {
+  HELD
+  COMPLETED
+  VOIDED
+  CANCELLED
+  PARTIALLY_RETURNED
+  FULLY_RETURNED
+}
+
+enum PaymentStatus {
+  PAID
+  PARTIAL
+  UNPAID
+}
+
+enum PurchaseStatus {
+  DRAFT
+  ORDERED
+  RECEIVED
+  PARTIALLY_RECEIVED
+  CANCELLED
+}
+
+enum LedgerEntryType {
+  DEBIT
+  CREDIT
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  HALF_DAY
+  ON_LEAVE
+  PAID_LEAVE
+  UNPAID_LEAVE
+  WEEKLY_OFF
+  HOLIDAY
+}
+
+enum LeaveType {
+  ANNUAL
+  SICK
+  CASUAL
+  UNPAID
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+enum PayrollStatus {
+  DRAFT
+  FINALIZED
+  PAID
+  VOIDED
+}
+
+enum PayrollItemType {
+  EARNING
+  DEDUCTION
+}
+
+enum AdvanceStatus {
+  ACTIVE
+  SETTLED
+  CANCELLED
+}
+
+enum RecurringFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+enum CashAccountType {
+  CASH_DRAWER
+  PETTY_CASH
+  BANK_ACCOUNT
+}
+
+enum TransactionDirection {
+  IN
+  OUT
+}
+
+enum FinancialPeriodStatus {
+  OPEN
+  CLOSED
+}
+
+enum NotificationType {
+  LOW_STOCK
+  EXPIRY_WARNING
+  EXPIRY_CRITICAL
+  PAYMENT_DUE
+  SHIFT_VARIANCE
+  CUSTOMER_CREDIT_LIMIT
+  PAYROLL_REMINDER
+  RECURRING_EXPENSE_REMINDER
+  SUPPLIER_PAYABLE
+  SYSTEM
+}
+
+enum AlternativeRelationshipType {
+  GENERIC_EQUIVALENT
+  BRAND_ALTERNATIVE
+  THERAPEUTIC_ALTERNATIVE
+}
+
+enum SafetyWarningSeverity {
+  INFO
+  CAUTION
+  CRITICAL
+}
+
+enum LoyaltyTransactionType {
+  EARN
+  REDEEM
+  ADJUST
+}
+
+enum ShiftStatus {
+  OPEN
+  CLOSED
+}
+
+// ============================================================================
+// CORE: BRANCHES, USERS, RBAC, SESSIONS, SETTINGS
+// ============================================================================
+
+model Branch {
+  id         String    @id @default(uuid()) @db.Uuid
+  tenantId   String?   @map("tenant_id") @db.Uuid
+  code       String    @unique @db.VarChar(32)
+  name       String    @db.VarChar(150)
+  address    String?   @db.Text
+  phone      String?   @db.VarChar(32)
+  licenseNo  String?   @map("license_no") @db.VarChar(64)
+  isActive   Boolean   @default(true) @map("is_active")
+  isDefault  Boolean   @default(false) @map("is_default")
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  users                 User[]
+  settings              Setting[]
+  medicineBatches       MedicineBatch[]
+  stockMovements        StockMovement[]
+  stockAdjustments      StockAdjustment[]
+  sales                 Sale[]
+  saleReturns           SaleReturn[]
+  purchases             Purchase[]
+  purchaseReturns       PurchaseReturn[]
+  customerLedgerEntries CustomerLedgerEntry[]
+  supplierLedgerEntries SupplierLedgerEntry[]
+  employees             Employee[]
+  attendanceShifts      AttendanceShift[]
+  attendances           Attendance[]
+  payrolls              Payroll[]
+  expenses              Expense[]
+  recurringExpenses     RecurringExpense[]
+  cashAccounts          CashAccount[]
+  cashTransactions      CashTransaction[]
+  bankTransactions      BankTransaction[]
+  financialPeriods      FinancialPeriod[]
+  auditLogs             AuditLog[]
+  notifications         Notification[]
+  prescriptions         Prescription[]
+  idempotencyRecords    IdempotencyRecord[]
+  cashierShifts         CashierShift[]
+  accounts              Account[]
+  journalEntries        JournalEntry[]
+  loyaltyTransactions   LoyaltyTransaction[]
+
+  @@index([tenantId])
+  @@map("branches")
+}
+
+model User {
+  id                  String       @id @default(uuid()) @db.Uuid
+  tenantId            String?      @map("tenant_id") @db.Uuid
+  branchId            String       @map("branch_id") @db.Uuid
+  username            String       @unique @db.VarChar(64)
+  email               String       @unique @db.VarChar(150)
+  passwordHash        String       @map("password_hash") @db.VarChar(255)
+  fullName            String       @map("full_name") @db.VarChar(150)
+  preferredLang       LanguageCode @default(EN) @map("preferred_lang")
+  isActive            Boolean      @default(true) @map("is_active")
+  isDemo              Boolean      @default(false) @map("is_demo")
+  failedLoginAttempts Int          @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime?    @map("locked_until") @db.Timestamptz(6)
+  passwordChangedAt   DateTime?    @map("password_changed_at") @db.Timestamptz(6)
+  mustChangePassword  Boolean      @default(false) @map("must_change_password")
+  lastLoginAt         DateTime?    @map("last_login_at") @db.Timestamptz(6)
+  deletedAt           DateTime?    @map("deleted_at") @db.Timestamptz(6)
+  createdAt           DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch              Branch               @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  userRoles           UserRole[]
+  refreshTokens       RefreshToken[]
+  passwordResetTokens PasswordResetToken[]
+  employee              Employee?
+  cashierSales          Sale[]             @relation("CashierSales")
+  createdPurchases      Purchase[]         @relation("CreatedPurchases")
+  stockMovements        StockMovement[]
+  stockAdjustments      StockAdjustment[]
+  saleReturns           SaleReturn[]
+  purchaseReturns       PurchaseReturn[]
+  salePayments          SalePayment[]
+  purchasePayments      PurchasePayment[]
+  approvedLeaves        Leave[]            @relation("ApprovedLeaves")
+  finalizedPayrolls     Payroll[]          @relation("FinalizedPayrolls")
+  salaryPayments        SalaryPayment[]
+  createdExpenses       Expense[]          @relation("CreatedExpenses")
+  approvedExpenses      Expense[]          @relation("ApprovedExpenses")
+  cashTransactions      CashTransaction[]
+  bankTransactions      BankTransaction[]
+  closedPeriods         FinancialPeriod[]
+  journalEntries        JournalEntry[]
+  auditLogs             AuditLog[]
+  notifications         Notification[]
+  openedCashierShifts   CashierShift[]     @relation("OpenedShifts")
+  priceHistoryChanges   MedicinePriceHistory[]
+
+  @@index([tenantId])
+  @@index([branchId])
+  @@map("users")
+}
+
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(48)
+  name        String   @db.VarChar(100)
+  description String?  @db.Text
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(80)
+  module      String   @db.VarChar(48)
+  description String?  @db.Text
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  rolePermissions RolePermission[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+model UserRole {
+  userId     String   @map("user_id") @db.Uuid
+  roleId     String   @map("role_id") @db.Uuid
+  assignedAt DateTime @default(now()) @map("assigned_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  roleId       String   @map("role_id") @db.Uuid
+  permissionId String   @map("permission_id") @db.Uuid
+  grantedAt    DateTime @default(now()) @map("granted_at") @db.Timestamptz(6)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  tokenHash  String    @unique @map("token_hash") @db.VarChar(255)
+  ipAddress  String?   @map("ip_address") @db.VarChar(64)
+  userAgent  String?   @map("user_agent") @db.Text
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(6)
+  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(255)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(6)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+model Setting {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String?  @map("tenant_id") @db.Uuid
+  branchId  String?  @map("branch_id") @db.Uuid
+  key       String   @db.VarChar(100)
+  value     Json     @db.JsonB
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch? @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@unique([branchId, key])
+  @@index([tenantId])
+  @@map("settings")
+}
+
+// ============================================================================
+// MEDICINES, UNITS, BARCODES, BATCHES & STOCK MOVEMENTS
+// ============================================================================
+
+model MedicineCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String?  @map("tenant_id") @db.Uuid
+  parentId    String?  @map("parent_id") @db.Uuid
+  name        String   @unique @db.VarChar(120)
+  nameUr      String?  @map("name_ur") @db.VarChar(120)
+  description String?  @db.Text
+  isActive    Boolean  @default(true) @map("is_active")
+  isDemo      Boolean  @default(false) @map("is_demo")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  parent               MedicineCategory?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Restrict)
+  subcategories        MedicineCategory[] @relation("CategoryHierarchy")
+  medicines            Medicine[]         @relation("PrimaryCategory")
+  subcategoryMedicines Medicine[]         @relation("SubCategory")
+
+  @@index([tenantId])
+  @@index([parentId])
+  @@map("medicine_categories")
+}
+
+model Manufacturer {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String?  @map("tenant_id") @db.Uuid
+  name        String   @unique @db.VarChar(150)
+  country     String?  @db.VarChar(80)
+  contactInfo String?  @map("contact_info") @db.VarChar(200)
+  isDemo      Boolean  @default(false) @map("is_demo")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  medicines Medicine[]
+
+  @@index([tenantId])
+  @@map("manufacturers")
+}
+
+model MedicineUnit {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique @db.VarChar(32)
+  name      String   @db.VarChar(64)
+  nameUr    String?  @map("name_ur") @db.VarChar(64)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  baseMedicines    Medicine[]               @relation("BaseUnit")
+  fromConversions  MedicineUnitConversion[] @relation("FromUnit")
+  toConversions    MedicineUnitConversion[] @relation("ToUnit")
+  saleItems        SaleItem[]
+  purchaseItems    PurchaseItem[]
+
+  @@map("medicine_units")
+}
+
+model Medicine {
+  id                    String    @id @default(uuid()) @db.Uuid
+  tenantId              String?   @map("tenant_id") @db.Uuid
+  categoryId            String    @map("category_id") @db.Uuid
+  subcategoryId         String?   @map("subcategory_id") @db.Uuid
+  manufacturerId        String    @map("manufacturer_id") @db.Uuid
+  baseUnitId            String    @map("base_unit_id") @db.Uuid
+  sku                   String    @unique @db.VarChar(64)
+  brandName             String    @map("brand_name") @db.VarChar(180)
+  genericName           String    @map("generic_name") @db.VarChar(180)
+  dosageForm            String    @map("dosage_form") @db.VarChar(64)
+  strength              String?   @db.VarChar(64)
+  description           String?   @db.Text
+  qrIdentifier          String?   @unique @map("qr_identifier") @db.VarChar(128)
+  rackLocation          String?   @map("rack_location") @db.VarChar(64)
+  reorderLevel          Int       @default(20) @map("reorder_level")
+  preferredSupplierId   String?   @map("preferred_supplier_id") @db.Uuid
+  isControlledRx        Boolean   @default(false) @map("is_controlled_rx")
+  taxRate               Decimal   @default(0) @map("tax_rate") @db.Decimal(5, 2)
+  defaultPurchasePrice  Decimal   @default(0) @map("default_purchase_price") @db.Decimal(14, 4)
+  defaultRetailPrice    Decimal   @default(0) @map("default_retail_price") @db.Decimal(14, 4)
+  defaultWholesalePrice Decimal   @default(0) @map("default_wholesale_price") @db.Decimal(14, 4)
+  defaultSpecialPrice   Decimal   @default(0) @map("default_special_price") @db.Decimal(14, 4)
+  isActive              Boolean   @default(true) @map("is_active")
+  isDemo                Boolean   @default(false) @map("is_demo")
+  deletedAt             DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  category          MedicineCategory         @relation("PrimaryCategory", fields: [categoryId], references: [id], onDelete: Restrict)
+  subcategory       MedicineCategory?        @relation("SubCategory", fields: [subcategoryId], references: [id], onDelete: SetNull)
+  manufacturer      Manufacturer             @relation(fields: [manufacturerId], references: [id], onDelete: Restrict)
+  baseUnit          MedicineUnit             @relation("BaseUnit", fields: [baseUnitId], references: [id], onDelete: Restrict)
+  preferredSupplier Supplier?                @relation("MedicinePreferredSupplier", fields: [preferredSupplierId], references: [id], onDelete: SetNull)
+  unitConversions   MedicineUnitConversion[]
+  barcodes          MedicineBarcode[]
+  batches           MedicineBatch[]
+  priceHistory      MedicinePriceHistory[]
+  stockAdjustments  StockAdjustment[]
+  saleItems         SaleItem[]
+  purchaseItems     PurchaseItem[]
+  prescriptionItems PrescriptionItem[]
+  alternativesFrom  MedicineAlternative[]    @relation("AlternativeSource")
+  alternativesTo    MedicineAlternative[]    @relation("AlternativeTarget")
+  safetyWarnings    MedicineSafetyWarning[]
+
+  @@index([tenantId])
+  @@index([brandName])
+  @@index([genericName])
+  @@index([categoryId])
+  @@map("medicines")
+}
+
+model MedicineUnitConversion {
+  id               String   @id @default(uuid()) @db.Uuid
+  medicineId       String   @map("medicine_id") @db.Uuid
+  fromUnitId       String   @map("from_unit_id") @db.Uuid
+  toUnitId         String   @map("to_unit_id") @db.Uuid
+  conversionFactor Decimal  @map("conversion_factor") @db.Decimal(12, 4)
+  isDefaultSale    Boolean  @default(false) @map("is_default_sale")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  medicine Medicine     @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+  fromUnit MedicineUnit @relation("FromUnit", fields: [fromUnitId], references: [id], onDelete: Restrict)
+  toUnit   MedicineUnit @relation("ToUnit", fields: [toUnitId], references: [id], onDelete: Restrict)
+
+  @@unique([medicineId, fromUnitId, toUnitId])
+  @@map("medicine_unit_conversions")
+}
+
+model MedicineBarcode {
+  id         String   @id @default(uuid()) @db.Uuid
+  medicineId String   @map("medicine_id") @db.Uuid
+  batchId    String?  @map("batch_id") @db.Uuid
+  barcode    String   @unique @db.VarChar(128)
+  format     String   @default("EAN13") @db.VarChar(24)
+  isPrimary  Boolean  @default(false) @map("is_primary")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  medicine Medicine       @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+  batch    MedicineBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+
+  @@index([medicineId])
+  @@map("medicine_barcodes")
+}
+
+model MedicineBatch {
+  id                String   @id @default(uuid()) @db.Uuid
+  tenantId          String?  @map("tenant_id") @db.Uuid
+  branchId          String   @map("branch_id") @db.Uuid
+  medicineId        String   @map("medicine_id") @db.Uuid
+  supplierId        String?  @map("supplier_id") @db.Uuid
+  purchaseId        String?  @map("purchase_id") @db.Uuid
+  batchNumber       String   @map("batch_number") @db.VarChar(64)
+  mfgDate           DateTime @map("mfg_date") @db.Date
+  expiryDate        DateTime @map("expiry_date") @db.Date
+  purchasePrice     Decimal  @map("purchase_price") @db.Decimal(14, 4)
+  salePrice         Decimal  @map("sale_price") @db.Decimal(14, 4)
+  wholesalePrice    Decimal  @default(0) @map("wholesale_price") @db.Decimal(14, 4)
+  specialPrice      Decimal  @default(0) @map("special_price") @db.Decimal(14, 4)
+  receivedQuantity  Int      @map("received_quantity")
+  quantityAvailable Int      @map("quantity_available")
+  damagedQuantity   Int      @default(0) @map("damaged_quantity")
+  isBlocked         Boolean  @default(false) @map("is_blocked")
+  blockReason       String?  @map("block_reason") @db.VarChar(255)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch              Branch                 @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  medicine            Medicine               @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  supplier            Supplier?              @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  purchase            Purchase?              @relation("BatchPurchase", fields: [purchaseId], references: [id], onDelete: Restrict)
+  barcodes            MedicineBarcode[]
+  stockMovements      StockMovement[]
+  stockAdjustments    StockAdjustment[]
+  priceHistory        MedicinePriceHistory[]
+  saleItemBatches     SaleItemBatch[]
+  saleReturnItems     SaleReturnItem[]
+  purchaseItems       PurchaseItem[]
+  purchaseReturnItems PurchaseReturnItem[]
+
+  @@unique([branchId, medicineId, batchNumber, purchasePrice])
+  @@index([branchId, medicineId, expiryDate])
+  @@index([expiryDate])
+  @@map("medicine_batches")
+}
+
+model MedicinePriceHistory {
+  id                String   @id @default(uuid()) @db.Uuid
+  medicineId        String   @map("medicine_id") @db.Uuid
+  batchId           String?  @map("batch_id") @db.Uuid
+  oldPurchasePrice  Decimal  @map("old_purchase_price") @db.Decimal(14, 4)
+  newPurchasePrice  Decimal  @map("new_purchase_price") @db.Decimal(14, 4)
+  oldRetailPrice    Decimal  @map("old_retail_price") @db.Decimal(14, 4)
+  newRetailPrice    Decimal  @map("new_retail_price") @db.Decimal(14, 4)
+  oldWholesalePrice Decimal  @map("old_wholesale_price") @db.Decimal(14, 4)
+  newWholesalePrice Decimal  @map("new_wholesale_price") @db.Decimal(14, 4)
+  oldSpecialPrice   Decimal  @map("old_special_price") @db.Decimal(14, 4)
+  newSpecialPrice   Decimal  @map("new_special_price") @db.Decimal(14, 4)
+  marginPercent     Decimal  @map("margin_percent") @db.Decimal(7, 2)
+  reason            String?  @db.VarChar(255)
+  changedById       String   @map("changed_by") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  medicine  Medicine       @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+  batch     MedicineBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  changedBy User           @relation(fields: [changedById], references: [id], onDelete: Restrict)
+
+  @@index([medicineId, createdAt])
+  @@map("medicine_price_history")
+}
+
+model StockMovement {
+  id             String             @id @default(uuid()) @db.Uuid
+  tenantId       String?            @map("tenant_id") @db.Uuid
+  branchId       String             @map("branch_id") @db.Uuid
+  batchId        String             @map("batch_id") @db.Uuid
+  movementType   StockMovementType  @map("movement_type")
+  quantityChange Int                @map("quantity_change")
+  balanceAfter   Int                @map("balance_after")
+  referenceType  StockReferenceType @map("reference_type")
+  referenceId    String             @map("reference_id") @db.Uuid
+  notes          String?            @db.Text
+  createdById    String             @map("created_by") @db.Uuid
+  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch    Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  batch     MedicineBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  createdBy User          @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([branchId, batchId, createdAt])
+  @@index([referenceType, referenceId])
+  @@map("stock_movements")
+}
+
+model StockAdjustment {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String?  @map("tenant_id") @db.Uuid
+  branchId       String   @map("branch_id") @db.Uuid
+  medicineId     String   @map("medicine_id") @db.Uuid
+  batchId        String   @map("batch_id") @db.Uuid
+  quantityChange Int      @map("quantity_change")
+  reason         String   @db.VarChar(255)
+  idempotencyKey String   @unique @map("idempotency_key") @db.Uuid
+  adjustedById   String   @map("adjusted_by") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch     Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  medicine   Medicine      @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  batch      MedicineBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  adjustedBy User          @relation(fields: [adjustedById], references: [id], onDelete: Restrict)
+
+  @@index([branchId, createdAt])
+  @@map("stock_adjustments")
+}
+
+// ============================================================================
+// PARTIES: CUSTOMERS & SUPPLIERS + LEDGERS
+// ============================================================================
+
+model Supplier {
+  id             String    @id @default(uuid()) @db.Uuid
+  tenantId       String?   @map("tenant_id") @db.Uuid
+  name           String    @db.VarChar(180)
+  companyName    String?   @map("company_name") @db.VarChar(180)
+  contactPerson  String?   @map("contact_person") @db.VarChar(120)
+  phone          String    @db.VarChar(32)
+  email          String?   @db.VarChar(150)
+  address        String?   @db.Text
+  ntnNumber      String?   @map("ntn_number") @db.VarChar(64)
+  openingBalance Decimal   @default(0) @map("opening_balance") @db.Decimal(14, 2)
+  paymentTerms   String?   @map("payment_terms") @db.VarChar(120)
+  currentBalance Decimal   @default(0) @map("current_balance") @db.Decimal(14, 2)
+  isActive       Boolean   @default(true) @map("is_active")
+  isDemo         Boolean   @default(false) @map("is_demo")
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  medicineBatches    MedicineBatch[]
+  purchases          Purchase[]
+  purchasePayments   PurchasePayment[]
+  purchaseReturns    PurchaseReturn[]
+  ledgerEntries      SupplierLedgerEntry[]
+  preferredMedicines Medicine[]            @relation("MedicinePreferredSupplier")
+
+  @@index([tenantId])
+  @@index([phone])
+  @@map("suppliers")
+}
+
+model Customer {
+  id             String    @id @default(uuid()) @db.Uuid
+  tenantId       String?   @map("tenant_id") @db.Uuid
+  name           String    @db.VarChar(180)
+  phone          String?   @db.VarChar(32)
+  email          String?   @db.VarChar(150)
+  address        String?   @db.Text
+  customerType   String    @default("REGULAR") @map("customer_type") @db.VarChar(32)
+  openingBalance Decimal   @default(0) @map("opening_balance") @db.Decimal(14, 2)
+  creditLimit    Decimal   @default(0) @map("credit_limit") @db.Decimal(14, 2)
+  currentBalance Decimal   @default(0) @map("current_balance") @db.Decimal(14, 2)
+  loyaltyPoints  Int       @default(0) @map("loyalty_points")
+  isActive       Boolean   @default(true) @map("is_active")
+  isDemo         Boolean   @default(false) @map("is_demo")
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sales               Sale[]
+  ledgerEntries       CustomerLedgerEntry[]
+  prescriptions       Prescription[]
+  loyaltyTransactions LoyaltyTransaction[]
+
+  @@index([tenantId])
+  @@index([phone])
+  @@map("customers")
+}
+
+model CustomerLedgerEntry {
+  id            String          @id @default(uuid()) @db.Uuid
+  tenantId      String?         @map("tenant_id") @db.Uuid
+  branchId      String          @map("branch_id") @db.Uuid
+  customerId    String          @map("customer_id") @db.Uuid
+  entryType     LedgerEntryType @map("entry_type")
+  amount        Decimal         @db.Decimal(14, 2)
+  balanceAfter  Decimal         @map("balance_after") @db.Decimal(14, 2)
+  referenceType String          @map("reference_type") @db.VarChar(48)
+  referenceId   String          @map("reference_id") @db.Uuid
+  description   String?         @db.Text
+  entryDate     DateTime        @default(now()) @map("entry_date") @db.Timestamptz(6)
+
+  branch   Branch   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@index([branchId, customerId, entryDate])
+  @@map("customer_ledger_entries")
+}
+
+model SupplierLedgerEntry {
+  id            String          @id @default(uuid()) @db.Uuid
+  tenantId      String?         @map("tenant_id") @db.Uuid
+  branchId      String          @map("branch_id") @db.Uuid
+  supplierId    String          @map("supplier_id") @db.Uuid
+  entryType     LedgerEntryType @map("entry_type")
+  amount        Decimal         @db.Decimal(14, 2)
+  balanceAfter  Decimal         @map("balance_after") @db.Decimal(14, 2)
+  referenceType String          @map("reference_type") @db.VarChar(48)
+  referenceId   String          @map("reference_id") @db.Uuid
+  description   String?         @db.Text
+  entryDate     DateTime        @default(now()) @map("entry_date") @db.Timestamptz(6)
+
+  branch   Branch   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  supplier Supplier @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+
+  @@index([branchId, supplierId, entryDate])
+  @@map("supplier_ledger_entries")
+}
+
+// ============================================================================
+// SALES, POS SHIFTS, SALE ITEMS, BATCH ALLOCATIONS, PAYMENTS & RETURNS
+// ============================================================================
+
+model CashierShift {
+  id                String      @id @default(uuid()) @db.Uuid
+  tenantId          String?     @map("tenant_id") @db.Uuid
+  branchId          String      @map("branch_id") @db.Uuid
+  cashierId         String      @map("cashier_id") @db.Uuid
+  openedAt          DateTime    @default(now()) @map("opened_at") @db.Timestamptz(6)
+  closedAt          DateTime?   @map("closed_at") @db.Timestamptz(6)
+  openingCash       Decimal     @map("opening_cash") @db.Decimal(14, 2)
+  expectedCash      Decimal?    @map("expected_cash") @db.Decimal(14, 2)
+  actualCountedCash Decimal?    @map("actual_counted_cash") @db.Decimal(14, 2)
+  variance          Decimal?    @db.Decimal(14, 2)
+  status            ShiftStatus @default(OPEN)
+  notes             String?     @db.Text
+
+  branch  Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  cashier User   @relation("OpenedShifts", fields: [cashierId], references: [id], onDelete: Restrict)
+  sales   Sale[]
+
+  @@index([branchId, cashierId, status])
+  @@map("cashier_shifts")
+}
+
+model Sale {
+  id             String        @id @default(uuid()) @db.Uuid
+  tenantId       String?       @map("tenant_id") @db.Uuid
+  branchId       String        @map("branch_id") @db.Uuid
+  customerId     String?       @map("customer_id") @db.Uuid
+  cashierId      String        @map("cashier_id") @db.Uuid
+  shiftId        String?       @map("shift_id") @db.Uuid
+  invoiceNo      String        @map("invoice_no") @db.VarChar(64)
+  saleDate       DateTime      @default(now()) @map("sale_date") @db.Timestamptz(6)
+  subtotal       Decimal       @db.Decimal(14, 2)
+  discount       Decimal       @default(0) @db.Decimal(14, 2)
+  tax            Decimal       @default(0) @db.Decimal(14, 2)
+  totalAmount    Decimal       @map("total_amount") @db.Decimal(14, 2)
+  paidAmount     Decimal       @default(0) @map("paid_amount") @db.Decimal(14, 2)
+  status         SaleStatus    @default(COMPLETED)
+  paymentStatus  PaymentStatus @default(PAID) @map("payment_status")
+  idempotencyKey String        @unique @map("idempotency_key") @db.Uuid
+  notes          String?       @db.Text
+  cancelReason   String?       @map("cancel_reason") @db.VarChar(255)
+  cancelledAt    DateTime?     @map("cancelled_at") @db.Timestamptz(6)
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch        Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  customer      Customer?      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  cashier       User           @relation("CashierSales", fields: [cashierId], references: [id], onDelete: Restrict)
+  shift         CashierShift?  @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  items               SaleItem[]
+  payments            SalePayment[]
+  returns             SaleReturn[]
+  prescriptions       Prescription[]
+  loyaltyTransactions LoyaltyTransaction[]
+
+  @@unique([branchId, invoiceNo])
+  @@index([branchId, saleDate])
+  @@index([customerId])
+  @@map("sales")
+}
+
+model SaleItem {
+  id           String  @id @default(uuid()) @db.Uuid
+  saleId       String  @map("sale_id") @db.Uuid
+  medicineId   String  @map("medicine_id") @db.Uuid
+  unitId       String  @map("unit_id") @db.Uuid
+  quantitySold Decimal @map("quantity_sold") @db.Decimal(12, 4)
+  quantityBase Int     @map("quantity_base")
+  unitPrice    Decimal @map("unit_price") @db.Decimal(14, 4)
+  discount     Decimal @default(0) @db.Decimal(14, 2)
+  tax          Decimal @default(0) @db.Decimal(14, 2)
+  totalPrice   Decimal @map("total_price") @db.Decimal(14, 2)
+
+  sale        Sale             @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  medicine    Medicine         @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  unit        MedicineUnit     @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  batches     SaleItemBatch[]
+  returnItems SaleReturnItem[]
+
+  @@index([saleId])
+  @@index([medicineId])
+  @@map("sale_items")
+}
+
+model SaleItemBatch {
+  id           String  @id @default(uuid()) @db.Uuid
+  saleItemId   String  @map("sale_item_id") @db.Uuid
+  batchId      String  @map("batch_id") @db.Uuid
+  quantityBase Int     @map("quantity_base")
+  unitCost     Decimal @map("unit_cost") @db.Decimal(14, 4)
+  totalCost    Decimal @map("total_cost") @db.Decimal(14, 2)
+
+  saleItem SaleItem      @relation(fields: [saleItemId], references: [id], onDelete: Cascade)
+  batch    MedicineBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  @@index([saleItemId])
+  @@index([batchId])
+  @@map("sale_item_batches")
+}
+
+model SalePayment {
+  id             String        @id @default(uuid()) @db.Uuid
+  saleId         String        @map("sale_id") @db.Uuid
+  paymentMethod  PaymentMethod @map("payment_method")
+  amount         Decimal       @db.Decimal(14, 2)
+  referenceNo    String?       @map("reference_no") @db.VarChar(100)
+  paidAt         DateTime      @default(now()) @map("paid_at") @db.Timestamptz(6)
+  idempotencyKey String        @unique @map("idempotency_key") @db.Uuid
+  receivedById   String        @map("received_by") @db.Uuid
+
+  sale       Sale @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  receivedBy User @relation(fields: [receivedById], references: [id], onDelete: Restrict)
+
+  @@index([saleId])
+  @@map("sale_payments")
+}
+
+model SaleReturn {
+  id             String        @id @default(uuid()) @db.Uuid
+  tenantId       String?       @map("tenant_id") @db.Uuid
+  branchId       String        @map("branch_id") @db.Uuid
+  saleId         String        @map("sale_id") @db.Uuid
+  returnNo       String        @map("return_no") @db.VarChar(64)
+  refundMethod   PaymentMethod @map("refund_method")
+  totalRefund    Decimal       @map("total_refund") @db.Decimal(14, 2)
+  reason         String        @db.VarChar(255)
+  idempotencyKey String        @unique @map("idempotency_key") @db.Uuid
+  createdById    String        @map("created_by") @db.Uuid
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch    Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  sale      Sale             @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  createdBy User             @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  items     SaleReturnItem[]
+
+  @@unique([branchId, returnNo])
+  @@index([saleId])
+  @@map("sale_returns")
+}
+
+model SaleReturnItem {
+  id           String  @id @default(uuid()) @db.Uuid
+  saleReturnId String  @map("sale_return_id") @db.Uuid
+  saleItemId   String  @map("sale_item_id") @db.Uuid
+  batchId      String  @map("batch_id") @db.Uuid
+  quantityBase Int     @map("quantity_base")
+  refundAmount Decimal @map("refund_amount") @db.Decimal(14, 2)
+  restocked    Boolean @default(true)
+
+  saleReturn SaleReturn    @relation(fields: [saleReturnId], references: [id], onDelete: Cascade)
+  saleItem   SaleItem      @relation(fields: [saleItemId], references: [id], onDelete: Restrict)
+  batch      MedicineBatch @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  @@index([saleReturnId])
+  @@map("sale_return_items")
+}
+
+// ============================================================================
+// PURCHASES, PURCHASE PAYMENTS & RETURNS
+// ============================================================================
+
+model Purchase {
+  id                String         @id @default(uuid()) @db.Uuid
+  tenantId          String?        @map("tenant_id") @db.Uuid
+  branchId          String         @map("branch_id") @db.Uuid
+  supplierId        String         @map("supplier_id") @db.Uuid
+  invoiceNo         String         @map("invoice_no") @db.VarChar(64)
+  supplierInvoiceNo String?        @map("supplier_invoice_no") @db.VarChar(64)
+  purchaseDate      DateTime       @default(now()) @map("purchase_date") @db.Timestamptz(6)
+  dueDate           DateTime?      @map("due_date") @db.Date
+  subtotal          Decimal        @db.Decimal(14, 2)
+  discount          Decimal        @default(0) @db.Decimal(14, 2)
+  tax               Decimal        @default(0) @db.Decimal(14, 2)
+  freightCharges    Decimal        @default(0) @map("freight_charges") @db.Decimal(14, 2)
+  additionalCharges Decimal        @default(0) @map("additional_charges") @db.Decimal(14, 2)
+  totalAmount       Decimal        @map("total_amount") @db.Decimal(14, 2)
+  paidAmount        Decimal        @default(0) @map("paid_amount") @db.Decimal(14, 2)
+  status            PurchaseStatus @default(ORDERED)
+  verifiedAt        DateTime?      @map("verified_at") @db.Timestamptz(6)
+  idempotencyKey    String         @unique @map("idempotency_key") @db.Uuid
+  createdById       String         @map("created_by") @db.Uuid
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch    Branch            @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  supplier  Supplier          @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  createdBy User              @relation("CreatedPurchases", fields: [createdById], references: [id], onDelete: Restrict)
+  items     PurchaseItem[]
+  payments  PurchasePayment[]
+  returns   PurchaseReturn[]
+  batches   MedicineBatch[]   @relation("BatchPurchase")
+
+  @@unique([branchId, invoiceNo])
+  @@unique([branchId, supplierId, supplierInvoiceNo])
+  @@index([branchId, supplierId, purchaseDate])
+  @@map("purchases")
+}
+
+model PurchaseItem {
+  id                   String    @id @default(uuid()) @db.Uuid
+  purchaseId           String    @map("purchase_id") @db.Uuid
+  medicineId           String    @map("medicine_id") @db.Uuid
+  batchId              String?   @map("batch_id") @db.Uuid
+  unitId               String    @map("unit_id") @db.Uuid
+  batchNumber          String    @map("batch_number") @db.VarChar(64)
+  mfgDate              DateTime  @map("mfg_date") @db.Date
+  expiryDate           DateTime  @map("expiry_date") @db.Date
+  quantityOrdered      Decimal   @map("quantity_ordered") @db.Decimal(12, 4)
+  quantityBase         Int       @map("quantity_base")
+  quantityReceivedBase Int       @default(0) @map("quantity_received_base")
+  bonusQtyBase         Int       @default(0) @map("bonus_qty_base")
+  unitCostBase         Decimal   @map("unit_cost_base") @db.Decimal(14, 4)
+  salePriceBase        Decimal   @default(0) @map("sale_price_base") @db.Decimal(14, 4)
+  totalCost            Decimal   @map("total_cost") @db.Decimal(14, 2)
+
+  purchase Purchase       @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  medicine Medicine       @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  batch    MedicineBatch? @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  unit     MedicineUnit   @relation(fields: [unitId], references: [id], onDelete: Restrict)
+
+  @@index([purchaseId])
+  @@index([batchId])
+  @@map("purchase_items")
+}
+
+model PurchasePayment {
+  id             String        @id @default(uuid()) @db.Uuid
+  purchaseId     String?       @map("purchase_id") @db.Uuid
+  supplierId     String        @map("supplier_id") @db.Uuid
+  paymentMethod  PaymentMethod @map("payment_method")
+  amount         Decimal       @db.Decimal(14, 2)
+  referenceNo    String?       @map("reference_no") @db.VarChar(100)
+  paidAt         DateTime      @default(now()) @map("paid_at") @db.Timestamptz(6)
+  idempotencyKey String        @unique @map("idempotency_key") @db.Uuid
+  paidById       String        @map("paid_by") @db.Uuid
+
+  purchase Purchase? @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  supplier Supplier  @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  paidBy   User      @relation(fields: [paidById], references: [id], onDelete: Restrict)
+
+  @@index([supplierId, paidAt])
+  @@map("purchase_payments")
+}
+
+model PurchaseReturn {
+  id             String         @id @default(uuid()) @db.Uuid
+  tenantId       String?        @map("tenant_id") @db.Uuid
+  branchId       String         @map("branch_id") @db.Uuid
+  purchaseId     String         @map("purchase_id") @db.Uuid
+  supplierId     String         @map("supplier_id") @db.Uuid
+  returnNo       String         @map("return_no") @db.VarChar(64)
+  refundMethod   PaymentMethod  @default(CREDIT) @map("refund_method")
+  totalDebit     Decimal        @map("total_debit") @db.Decimal(14, 2)
+  reason         String         @db.VarChar(255)
+  idempotencyKey String         @unique @map("idempotency_key") @db.Uuid
+  createdById    String         @map("created_by") @db.Uuid
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch    Branch               @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  purchase  Purchase             @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  supplier  Supplier             @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  createdBy User                 @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  items     PurchaseReturnItem[]
+
+  @@unique([branchId, returnNo])
+  @@index([supplierId])
+  @@map("purchase_returns")
+}
+
+model PurchaseReturnItem {
+  id               String  @id @default(uuid()) @db.Uuid
+  purchaseReturnId String  @map("purchase_return_id") @db.Uuid
+  batchId          String  @map("batch_id") @db.Uuid
+  quantityBase     Int     @map("quantity_base")
+  debitAmount      Decimal @map("debit_amount") @db.Decimal(14, 2)
+
+  purchaseReturn PurchaseReturn @relation(fields: [purchaseReturnId], references: [id], onDelete: Cascade)
+  batch          MedicineBatch  @relation(fields: [batchId], references: [id], onDelete: Restrict)
+
+  @@index([purchaseReturnId])
+  @@map("purchase_return_items")
+}
+
+// ============================================================================
+// HR: EMPLOYEES, SHIFTS, ATTENDANCE, LEAVES, PAYROLL & ADVANCES
+// ============================================================================
+
+model Employee {
+  id                    String        @id @default(uuid()) @db.Uuid
+  tenantId              String?       @map("tenant_id") @db.Uuid
+  branchId              String        @map("branch_id") @db.Uuid
+  userId                String?       @unique @map("user_id") @db.Uuid
+  empCode               String        @unique @map("emp_code") @db.VarChar(32)
+  fullName              String        @map("full_name") @db.VarChar(150)
+  cnic                  String?       @unique @db.VarChar(20)
+  phone                 String        @db.VarChar(32)
+  address               String?       @db.Text
+  designation           String        @db.VarChar(100)
+  joiningDate           DateTime      @map("joining_date") @db.Date
+  salaryPaymentMethod   PaymentMethod @default(BANK_TRANSFER) @map("salary_payment_method")
+  employmentStatus      String        @default("ACTIVE") @map("employment_status") @db.VarChar(32)
+  emergencyContactName  String?       @map("emergency_contact_name") @db.VarChar(120)
+  emergencyContactPhone String?       @map("emergency_contact_phone") @db.VarChar(32)
+  isActive              Boolean       @default(true) @map("is_active")
+  deletedAt             DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  createdAt             DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch          Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  user            User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  attendances     Attendance[]
+  leaves          Leave[]
+  salaryStructure SalaryStructure?
+  payrolls        Payroll[]
+  salaryAdvances  SalaryAdvance[]
+
+  @@index([branchId])
+  @@map("employees")
+}
+
+model AttendanceShift {
+  id                 String   @id @default(uuid()) @db.Uuid
+  branchId           String   @map("branch_id") @db.Uuid
+  name               String   @db.VarChar(80)
+  startTime          String   @map("start_time") @db.VarChar(8)
+  endTime            String   @map("end_time") @db.VarChar(8)
+  gracePeriodMinutes Int      @default(15) @map("grace_period_minutes")
+  isActive           Boolean  @default(true) @map("is_active")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch      Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  attendances Attendance[]
+
+  @@unique([branchId, name])
+  @@map("attendance_shifts")
+}
+
+model Attendance {
+  id            String           @id @default(uuid()) @db.Uuid
+  branchId      String           @map("branch_id") @db.Uuid
+  employeeId    String           @map("employee_id") @db.Uuid
+  shiftId       String?          @map("shift_id") @db.Uuid
+  workDate      DateTime         @map("work_date") @db.Date
+  checkIn       DateTime?        @map("check_in") @db.Timestamptz(6)
+  checkOut      DateTime?        @map("check_out") @db.Timestamptz(6)
+  status        AttendanceStatus
+  isLate        Boolean          @default(false) @map("is_late")
+  isManual      Boolean          @default(false) @map("is_manual")
+  overtimeHours Decimal          @default(0) @map("overtime_hours") @db.Decimal(5, 2)
+  notes         String?          @db.Text
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch   Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  employee Employee         @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  shift    AttendanceShift? @relation(fields: [shiftId], references: [id], onDelete: SetNull)
+
+  @@unique([employeeId, workDate])
+  @@index([branchId, workDate])
+  @@map("attendance")
+}
+
+model Leave {
+  id           String      @id @default(uuid()) @db.Uuid
+  employeeId   String      @map("employee_id") @db.Uuid
+  leaveType    LeaveType   @map("leave_type")
+  startDate    DateTime    @map("start_date") @db.Date
+  endDate      DateTime    @map("end_date") @db.Date
+  totalDays    Decimal     @map("total_days") @db.Decimal(5, 2)
+  status       LeaveStatus @default(PENDING)
+  reason       String?     @db.Text
+  approvedById String?     @map("approved_by") @db.Uuid
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  employee   Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  approvedBy User?    @relation("ApprovedLeaves", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@index([employeeId, startDate])
+  @@map("leaves")
+}
+
+model SalaryStructure {
+  id                 String   @id @default(uuid()) @db.Uuid
+  employeeId         String   @unique @map("employee_id") @db.Uuid
+  basicSalary        Decimal  @map("basic_salary") @db.Decimal(14, 2)
+  houseAllowance     Decimal  @default(0) @map("house_allowance") @db.Decimal(14, 2)
+  medicalAllowance   Decimal  @default(0) @map("medical_allowance") @db.Decimal(14, 2)
+  transportAllowance Decimal  @default(0) @map("transport_allowance") @db.Decimal(14, 2)
+  fixedDeductions    Decimal  @default(0) @map("fixed_deductions") @db.Decimal(14, 2)
+  overtimeRate       Decimal  @default(0) @map("overtime_rate") @db.Decimal(14, 2)
+  effectiveFrom      DateTime @map("effective_from") @db.Date
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@map("salary_structures")
+}
+
+model Payroll {
+  id                   String        @id @default(uuid()) @db.Uuid
+  tenantId             String?       @map("tenant_id") @db.Uuid
+  branchId             String        @map("branch_id") @db.Uuid
+  employeeId           String        @map("employee_id") @db.Uuid
+  payrollMonth         String        @map("payroll_month") @db.VarChar(7)
+  workingDays          Int           @map("working_days")
+  presentDays          Decimal       @default(0) @map("present_days") @db.Decimal(5, 2)
+  paidLeaveDays        Decimal       @default(0) @map("paid_leave_days") @db.Decimal(5, 2)
+  unpaidLeaveDays      Decimal       @default(0) @map("unpaid_leave_days") @db.Decimal(5, 2)
+  halfDays             Decimal       @default(0) @map("half_days") @db.Decimal(5, 2)
+  absentDays           Decimal       @default(0) @map("absent_days") @db.Decimal(5, 2)
+  overtimeHours        Decimal       @default(0) @map("overtime_hours") @db.Decimal(6, 2)
+  overtimePay          Decimal       @default(0) @map("overtime_pay") @db.Decimal(14, 2)
+  bonuses              Decimal       @default(0) @db.Decimal(14, 2)
+  unpaidLeaveDeduction Decimal       @default(0) @map("unpaid_leave_deduction") @db.Decimal(14, 2)
+  halfDayDeduction     Decimal       @default(0) @map("half_day_deduction") @db.Decimal(14, 2)
+  advanceDeduction     Decimal       @default(0) @map("advance_deduction") @db.Decimal(14, 2)
+  otherDeductions      Decimal       @default(0) @map("other_deductions") @db.Decimal(14, 2)
+  grossSalary          Decimal       @map("gross_salary") @db.Decimal(14, 2)
+  totalDeductions      Decimal       @default(0) @map("total_deductions") @db.Decimal(14, 2)
+  netPayable           Decimal       @map("net_payable") @db.Decimal(14, 2)
+  paidAmount           Decimal       @default(0) @map("paid_amount") @db.Decimal(14, 2)
+  status               PayrollStatus @default(DRAFT)
+  isLocked             Boolean       @default(false) @map("is_locked")
+  expenseId            String?       @unique @map("expense_id") @db.Uuid
+  expensePostedAt      DateTime?     @map("expense_posted_at") @db.Timestamptz(6)
+  finalizedById        String?       @map("finalized_by") @db.Uuid
+  finalizedAt          DateTime?     @map("finalized_at") @db.Timestamptz(6)
+  idempotencyKey       String        @unique @map("idempotency_key") @db.Uuid
+  createdAt            DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  employee       Employee        @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  finalizedBy    User?           @relation("FinalizedPayrolls", fields: [finalizedById], references: [id], onDelete: SetNull)
+  expense        Expense?        @relation("PayrollExpense", fields: [expenseId], references: [id], onDelete: Restrict)
+  items          PayrollItem[]
+  salaryPayments SalaryPayment[]
+
+  @@unique([employeeId, payrollMonth])
+  @@index([branchId, payrollMonth])
+  @@map("payroll")
+}
+
+model PayrollItem {
+  id          String          @id @default(uuid()) @db.Uuid
+  payrollId   String          @map("payroll_id") @db.Uuid
+  itemType    PayrollItemType @map("item_type")
+  code        String          @db.VarChar(48)
+  description String          @db.VarChar(150)
+  amount      Decimal         @db.Decimal(14, 2)
+
+  payroll Payroll @relation(fields: [payrollId], references: [id], onDelete: Cascade)
+
+  @@index([payrollId])
+  @@map("payroll_items")
+}
+
+model SalaryPayment {
+  id             String        @id @default(uuid()) @db.Uuid
+  payrollId      String        @map("payroll_id") @db.Uuid
+  paymentMethod  PaymentMethod @map("payment_method")
+  amount         Decimal       @db.Decimal(14, 2)
+  referenceNo    String?       @map("reference_no") @db.VarChar(100)
+  paidAt         DateTime      @default(now()) @map("paid_at") @db.Timestamptz(6)
+  idempotencyKey String        @unique @map("idempotency_key") @db.Uuid
+  paidById       String        @map("paid_by") @db.Uuid
+
+  payroll Payroll @relation(fields: [payrollId], references: [id], onDelete: Restrict)
+  paidBy  User    @relation(fields: [paidById], references: [id], onDelete: Restrict)
+
+  @@index([payrollId])
+  @@map("salary_payments")
+}
+
+model SalaryAdvance {
+  id               String        @id @default(uuid()) @db.Uuid
+  employeeId       String        @map("employee_id") @db.Uuid
+  amount           Decimal       @db.Decimal(14, 2)
+  recoveredAmount  Decimal       @default(0) @map("recovered_amount") @db.Decimal(14, 2)
+  monthlyDeduction Decimal       @map("monthly_deduction") @db.Decimal(14, 2)
+  paymentMethod    PaymentMethod @default(CASH) @map("payment_method")
+  status           AdvanceStatus @default(ACTIVE)
+  issuedAt         DateTime      @default(now()) @map("issued_at") @db.Timestamptz(6)
+  notes            String?       @db.Text
+
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+
+  @@index([employeeId, status])
+  @@map("salary_advances")
+}
+
+// ============================================================================
+// FINANCE: EXPENSES, CASH ACCOUNTS, TRANSACTIONS, PERIODS
+// ============================================================================
+
+model ExpenseCategory {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(48)
+  name        String   @db.VarChar(120)
+  nameUr      String?  @map("name_ur") @db.VarChar(120)
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  expenses          Expense[]
+  recurringExpenses RecurringExpense[]
+
+  @@map("expense_categories")
+}
+
+model Expense {
+  id                 String        @id @default(uuid()) @db.Uuid
+  tenantId           String?       @map("tenant_id") @db.Uuid
+  branchId           String        @map("branch_id") @db.Uuid
+  categoryId         String        @map("category_id") @db.Uuid
+  cashAccountId      String?       @map("cash_account_id") @db.Uuid
+  recurringExpenseId String?       @map("recurring_expense_id") @db.Uuid
+  expenseType        String        @default("ONE_TIME") @map("expense_type") @db.VarChar(24)
+  paymentMethod      PaymentMethod @default(CASH) @map("payment_method")
+  amount             Decimal       @db.Decimal(14, 2)
+  expenseDate        DateTime      @map("expense_date") @db.Date
+  description        String        @db.Text
+  receiptUrl         String?       @map("receipt_url") @db.Text
+  approvalStatus     String        @default("APPROVED") @map("approval_status") @db.VarChar(24)
+  approvedById       String?       @map("approved_by") @db.Uuid
+  approvedAt         DateTime?     @map("approved_at") @db.Timestamptz(6)
+  idempotencyKey     String        @unique @map("idempotency_key") @db.Uuid
+  createdById        String        @map("created_by") @db.Uuid
+  createdAt          DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch           Branch            @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  category         ExpenseCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  cashAccount      CashAccount?      @relation(fields: [cashAccountId], references: [id], onDelete: Restrict)
+  recurringExpense RecurringExpense? @relation(fields: [recurringExpenseId], references: [id], onDelete: SetNull)
+  approvedBy       User?             @relation("ApprovedExpenses", fields: [approvedById], references: [id], onDelete: SetNull)
+  createdBy        User              @relation("CreatedExpenses", fields: [createdById], references: [id], onDelete: Restrict)
+  payroll          Payroll?          @relation("PayrollExpense")
+
+  @@unique([recurringExpenseId, expenseDate])
+  @@index([branchId, expenseDate])
+  @@map("expenses")
+}
+
+model RecurringExpense {
+  id              String             @id @default(uuid()) @db.Uuid
+  branchId        String             @map("branch_id") @db.Uuid
+  categoryId      String             @map("category_id") @db.Uuid
+  title           String             @db.VarChar(150)
+  description     String?            @db.Text
+  paymentMethod   PaymentMethod      @default(CASH) @map("payment_method")
+  amount          Decimal            @db.Decimal(14, 2)
+  frequency       RecurringFrequency
+  nextDueDate     DateTime           @map("next_due_date") @db.Date
+  lastGeneratedAt DateTime?          @map("last_generated_at") @db.Timestamptz(6)
+  isActive        Boolean            @default(true) @map("is_active")
+  createdAt       DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch   Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  category ExpenseCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  expenses Expense[]
+
+  @@index([branchId, nextDueDate])
+  @@map("recurring_expenses")
+}
+
+model CashAccount {
+  id             String          @id @default(uuid()) @db.Uuid
+  tenantId       String?         @map("tenant_id") @db.Uuid
+  branchId       String          @map("branch_id") @db.Uuid
+  name           String          @db.VarChar(120)
+  accountType    CashAccountType @map("account_type")
+  bankName       String?         @map("bank_name") @db.VarChar(120)
+  accountNumber  String?         @map("account_number") @db.VarChar(64)
+  openingBalance Decimal         @default(0) @map("opening_balance") @db.Decimal(14, 2)
+  currentBalance Decimal         @default(0) @map("current_balance") @db.Decimal(14, 2)
+  isActive       Boolean         @default(true) @map("is_active")
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch           Branch            @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  expenses         Expense[]
+  cashTransactions CashTransaction[]
+  bankTransactions BankTransaction[]
+
+  @@unique([branchId, name])
+  @@map("cash_accounts")
+}
+
+model CashTransaction {
+  id            String               @id @default(uuid()) @db.Uuid
+  branchId      String               @map("branch_id") @db.Uuid
+  cashAccountId String               @map("cash_account_id") @db.Uuid
+  direction     TransactionDirection
+  category      String               @db.VarChar(48)
+  amount        Decimal              @db.Decimal(14, 2)
+  balanceAfter  Decimal              @map("balance_after") @db.Decimal(14, 2)
+  referenceType String               @map("reference_type") @db.VarChar(48)
+  referenceId   String               @map("reference_id") @db.Uuid
+  description   String?              @db.Text
+  entryDate     DateTime             @default(now()) @map("entry_date") @db.Timestamptz(6)
+  createdById   String               @map("created_by") @db.Uuid
+
+  branch      Branch      @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  cashAccount CashAccount @relation(fields: [cashAccountId], references: [id], onDelete: Restrict)
+  createdBy   User        @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([branchId, entryDate])
+  @@index([cashAccountId, entryDate])
+  @@map("cash_transactions")
+}
+
+model BankTransaction {
+  id            String               @id @default(uuid()) @db.Uuid
+  branchId      String               @map("branch_id") @db.Uuid
+  cashAccountId String               @map("cash_account_id") @db.Uuid
+  direction     TransactionDirection
+  category      String               @db.VarChar(48)
+  amount        Decimal              @db.Decimal(14, 2)
+  balanceAfter  Decimal              @map("balance_after") @db.Decimal(14, 2)
+  bankRefNo     String?              @map("bank_ref_no") @db.VarChar(100)
+  reconciled    Boolean              @default(false)
+  reconciledAt  DateTime?            @map("reconciled_at") @db.Timestamptz(6)
+  referenceType String               @map("reference_type") @db.VarChar(48)
+  referenceId   String               @map("reference_id") @db.Uuid
+  description   String?              @db.Text
+  entryDate     DateTime             @default(now()) @map("entry_date") @db.Timestamptz(6)
+  createdById   String               @map("created_by") @db.Uuid
+
+  branch      Branch      @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  cashAccount CashAccount @relation(fields: [cashAccountId], references: [id], onDelete: Restrict)
+  createdBy   User        @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([branchId, entryDate])
+  @@index([cashAccountId, reconciled])
+  @@map("bank_transactions")
+}
+
+model FinancialPeriod {
+  id         String                @id @default(uuid()) @db.Uuid
+  tenantId   String?               @map("tenant_id") @db.Uuid
+  branchId   String                @map("branch_id") @db.Uuid
+  periodCode String                @map("period_code") @db.VarChar(16)
+  startDate  DateTime              @map("start_date") @db.Date
+  endDate    DateTime              @map("end_date") @db.Date
+  status     FinancialPeriodStatus @default(OPEN)
+  closedById String?               @map("closed_by") @db.Uuid
+  closedAt   DateTime?             @map("closed_at") @db.Timestamptz(6)
+
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  closedBy User?  @relation(fields: [closedById], references: [id], onDelete: SetNull)
+
+  @@unique([branchId, periodCode])
+  @@map("financial_periods")
+}
+
+model Account {
+  id          String      @id @default(uuid()) @db.Uuid
+  tenantId    String?     @map("tenant_id") @db.Uuid
+  branchId    String      @map("branch_id") @db.Uuid
+  code        String      @db.VarChar(32)
+  name        String      @db.VarChar(150)
+  accountType AccountType @map("account_type")
+  isSystem    Boolean     @default(false) @map("is_system")
+  isActive    Boolean     @default(true) @map("is_active")
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch       Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  journalLines JournalLine[]
+
+  @@unique([branchId, code])
+  @@map("chart_of_accounts")
+}
+
+model JournalEntry {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String?  @map("tenant_id") @db.Uuid
+  branchId    String   @map("branch_id") @db.Uuid
+  entryNo     String   @map("entry_no") @db.VarChar(64)
+  entryDate   DateTime @default(now()) @map("entry_date") @db.Timestamptz(6)
+  sourceType  String   @map("source_type") @db.VarChar(48)
+  sourceId    String   @map("source_id") @db.Uuid
+  description String   @db.Text
+  totalDebit  Decimal  @map("total_debit") @db.Decimal(14, 2)
+  totalCredit Decimal  @map("total_credit") @db.Decimal(14, 2)
+  createdById String   @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch    Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  createdBy User          @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  lines     JournalLine[]
+
+  @@unique([branchId, entryNo])
+  @@index([branchId, entryDate])
+  @@index([sourceType, sourceId])
+  @@map("journal_entries")
+}
+
+model JournalLine {
+  id             String  @id @default(uuid()) @db.Uuid
+  journalEntryId String  @map("journal_entry_id") @db.Uuid
+  accountId      String  @map("account_id") @db.Uuid
+  debit          Decimal @default(0) @db.Decimal(14, 2)
+  credit         Decimal @default(0) @db.Decimal(14, 2)
+  memo           String? @db.VarChar(255)
+
+  journalEntry JournalEntry @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  account      Account      @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([journalEntryId])
+  @@index([accountId])
+  @@map("journal_lines")
+}
+
+// ============================================================================
+// SYSTEM: AUDIT LOGS, NOTIFICATIONS, PRESCRIPTIONS, IDEMPOTENCY
+// ============================================================================
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String?  @map("tenant_id") @db.Uuid
+  branchId   String   @map("branch_id") @db.Uuid
+  userId     String?  @map("user_id") @db.Uuid
+  action     String   @db.VarChar(80)
+  entityType String   @map("entity_type") @db.VarChar(80)
+  entityId   String?  @map("entity_id") @db.Uuid
+  oldValues  Json?    @map("old_values") @db.JsonB
+  newValues  Json?    @map("new_values") @db.JsonB
+  ipAddress  String?  @map("ip_address") @db.VarChar(64)
+  userAgent  String?  @map("user_agent") @db.Text
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([branchId, createdAt])
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+model Notification {
+  id         String           @id @default(uuid()) @db.Uuid
+  branchId   String           @map("branch_id") @db.Uuid
+  userId     String?          @map("user_id") @db.Uuid
+  type       NotificationType
+  sourceKey  String?          @map("source_key") @db.VarChar(120)
+  title      String           @db.VarChar(180)
+  message    String           @db.Text
+  isRead     Boolean          @default(false) @map("is_read")
+  isResolved Boolean          @default(false) @map("is_resolved")
+  createdAt  DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([branchId, isRead, createdAt])
+  @@index([branchId, sourceKey])
+  @@map("notifications")
+}
+
+model Prescription {
+  id            String   @id @default(uuid()) @db.Uuid
+  branchId      String   @map("branch_id") @db.Uuid
+  referenceNo   String?  @unique @map("reference_no") @db.VarChar(64)
+  saleId        String?  @map("sale_id") @db.Uuid
+  customerId    String?  @map("customer_id") @db.Uuid
+  patientName   String   @map("patient_name") @db.VarChar(150)
+  doctorName    String   @map("doctor_name") @db.VarChar(150)
+  doctorLicense String?  @map("doctor_license") @db.VarChar(80)
+  diagnosis     String?  @db.Text
+  notes         String?  @db.Text
+  imageUrl      String?  @map("image_url") @db.Text
+  prescribedAt  DateTime @default(now()) @map("prescribed_at") @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch   Branch             @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  sale     Sale?              @relation(fields: [saleId], references: [id], onDelete: Restrict)
+  customer Customer?          @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  items    PrescriptionItem[]
+
+  @@index([branchId, saleId])
+  @@index([branchId, customerId])
+  @@map("prescriptions")
+}
+
+model MedicineAlternative {
+  id                     String                      @id @default(uuid()) @db.Uuid
+  medicineId             String                      @map("medicine_id") @db.Uuid
+  alternativeMedicineId  String?                     @map("alternative_medicine_id") @db.Uuid
+  alternativeBrandName   String                      @map("alternative_brand_name") @db.VarChar(180)
+  alternativeGenericName String                      @map("alternative_generic_name") @db.VarChar(180)
+  relationshipType       AlternativeRelationshipType @map("relationship_type")
+  equivalentStrength     String?                     @map("equivalent_strength") @db.VarChar(64)
+  dosageForm             String?                     @map("dosage_form") @db.VarChar(64)
+  manufacturerName       String?                     @map("manufacturer_name") @db.VarChar(150)
+  isVerified             Boolean                     @default(false) @map("is_verified")
+  verifiedByName         String?                     @map("verified_by_name") @db.VarChar(150)
+  referenceNote          String?                     @map("reference_note") @db.Text
+  createdAt              DateTime                    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  medicine            Medicine  @relation("AlternativeSource", fields: [medicineId], references: [id], onDelete: Cascade)
+  alternativeMedicine Medicine? @relation("AlternativeTarget", fields: [alternativeMedicineId], references: [id], onDelete: SetNull)
+
+  @@index([medicineId])
+  @@map("medicine_alternatives")
+}
+
+model MedicineSafetyWarning {
+  id              String                @id @default(uuid()) @db.Uuid
+  medicineId      String                @map("medicine_id") @db.Uuid
+  severity        SafetyWarningSeverity @default(CAUTION)
+  title           String                @db.VarChar(180)
+  details         String                @db.Text
+  referenceSource String                @map("reference_source") @db.VarChar(180)
+  isActive        Boolean               @default(true) @map("is_active")
+  createdAt       DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  medicine Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+
+  @@index([medicineId, isActive])
+  @@map("medicine_safety_warnings")
+}
+
+model LoyaltyTransaction {
+  id         String                 @id @default(uuid()) @db.Uuid
+  branchId   String                 @map("branch_id") @db.Uuid
+  customerId String                 @map("customer_id") @db.Uuid
+  saleId     String?                @map("sale_id") @db.Uuid
+  type       LoyaltyTransactionType
+  points     Int
+  pkrValue   Decimal                @default(0) @map("pkr_value") @db.Decimal(14, 2)
+  notes      String?                @db.Text
+  createdAt  DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch   Branch   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  sale     Sale?    @relation(fields: [saleId], references: [id], onDelete: SetNull)
+
+  @@index([branchId, customerId, createdAt])
+  @@map("loyalty_transactions")
+}
+
+model PrescriptionItem {
+  id             String  @id @default(uuid()) @db.Uuid
+  prescriptionId String  @map("prescription_id") @db.Uuid
+  medicineId     String  @map("medicine_id") @db.Uuid
+  dosage         String  @db.VarChar(120)
+  durationDays   Int?    @map("duration_days")
+  quantity       Int
+  notes          String? @db.Text
+
+  prescription Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  medicine     Medicine     @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+
+  @@index([prescriptionId])
+  @@map("prescription_items")
+}
+
+model IdempotencyRecord {
+  id           String   @id @default(uuid()) @db.Uuid
+  branchId     String   @map("branch_id") @db.Uuid
+  key          String   @unique @db.Uuid
+  scope        String   @db.VarChar(64)
+  requestHash  String   @map("request_hash") @db.VarChar(128)
+  responseCode Int      @map("response_code")
+  responseBody Json     @map("response_body") @db.JsonB
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([expiresAt])
+  @@map("idempotency_records")
+}

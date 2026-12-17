@@ -1,0 +1,75 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Concept A: Premium Clinical Design Tokens */
+    --background: 210 33% 97%; /* #f4f7fa */
+    --foreground: 222 47% 11%; /* #0f172a */
+    --card: 0 0% 100%; /* #ffffff */
+    --card-foreground: 222 47% 11%;
+    --primary: 209 63% 16%; /* #0f2942 Navy */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 175 84% 32%; /* #0d9488 Teal */
+    --secondary-foreground: 0 0% 100%;
+    --muted: 210 40% 98%; /* #f8fafc */
+    --muted-foreground: 215 16% 47%; /* #64748b */
+    --accent: 173 56% 93%; /* #e6f6f4 Teal soft */
+    --accent-foreground: 175 84% 32%;
+    --destructive: 0 72% 51%; /* #dc2626 */
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 32% 91%; /* #e2e8f0 */
+    --input: 214 32% 91%;
+    --ring: 175 84% 32%;
+    --radius: 0.5rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  html[dir='rtl'] body {
+    @apply font-urdu;
+  }
+}
+
+/* Thermal (58mm / 80mm) & A4 Print Isolation */
+@media print {
+  body * {
+    visibility: hidden !important;
+  }
+  .print-invoice-root,
+  .print-invoice-root * {
+    visibility: visible !important;
+  }
+  .print-invoice-root {
+    position: fixed !important;
+    inset-inline-start: 0 !important;
+    top: 0 !important;
+    margin: 0 !important;
+    padding: 4mm !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  .print-58mm {
+    width: 58mm !important;
+    font-size: 10px !important;
+  }
+  .print-80mm {
+    width: 80mm !important;
+    font-size: 11px !important;
+  }
+  .print-a4 {
+    width: 100% !important;
+    font-size: 12px !important;
+  }
+}

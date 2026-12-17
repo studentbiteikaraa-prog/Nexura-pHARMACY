@@ -1,0 +1,33 @@
+{
+  "name": "pharmacy-erp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pharmacy ERP & POS Monorepo (PKR, English LTR / Urdu RTL)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n \"api,web\" -c \"cyan,teal\" \"npm run dev --workspace=@pharmacy-erp/api\" \"npm run dev --workspace=@pharmacy-erp/web\"",
+    "dev:api": "npm run dev --workspace=@pharmacy-erp/api",
+    "dev:web": "npm run dev --workspace=@pharmacy-erp/web",
+    "build": "npm run build --workspace=@pharmacy-erp/shared && npm run build --workspace=@pharmacy-erp/api && npm run build --workspace=@pharmacy-erp/web",
+    "typecheck": "npm run typecheck --workspace=@pharmacy-erp/shared && npm run typecheck --workspace=@pharmacy-erp/api && npm run typecheck --workspace=@pharmacy-erp/web",
+    "lint": "eslint .",
+    "format": "prettier --write \"apps/**/*.{ts,tsx,css,json}\" \"packages/**/*.{ts,json}\"",
+    "format:check": "prettier --check \"apps/**/*.{ts,tsx,css,json}\" \"packages/**/*.{ts,json}\"",
+    "prisma:generate": "npm run prisma:generate --workspace=@pharmacy-erp/api"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.17.0",
+    "concurrently": "^9.1.0",
+    "eslint": "^9.17.0",
+    "eslint-config-prettier": "^9.1.0",
+    "eslint-plugin-react-hooks": "^5.1.0",
+    "eslint-plugin-react-refresh": "^0.4.16",
+    "globals": "^15.14.0",
+    "prettier": "^3.4.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.19.0"
+  }
+}

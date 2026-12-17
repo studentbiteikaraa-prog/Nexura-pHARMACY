@@ -1,0 +1,75 @@
+import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
+
+export type ToastVariant = 'success' | 'error' | 'info' | 'warning';
+
+interface ToastItem {
+  id: string;
+  title: string;
+  variant: ToastVariant;
+}
+
+interface ToastContextValue {
+  pushToast: (title: string, variant?: ToastVariant) => void;
+}
+
+const ToastContext = createContext<ToastContextValue | undefined>(undefined);
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+
+  const removeToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const pushToast = useCallback(
+    (title: string, variant: ToastVariant = 'info') => {
+      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+      setToasts((prev) => [...prev, { id, title, variant }]);
+      setTimeout(() => removeToast(id), 3500);
+    },
+    [removeToast],
+  );
+
+  return (
+    <ToastContext.Provider value={{ pushToast }}>
+      {children}
+      <div
+        aria-live="polite"
+        className="fixed bottom-4 end-4 z-50 flex w-full max-w-xs flex-col gap-2"
+      >
+        {toasts.map((toast) => (
+          <div
+            key={toast.id}
+            className="flex items-center justify-between gap-2 rounded-lg border bg-card px-4 py-3 text-xs font-medium text-primary shadow-md"
+          >
+            <div className="flex items-center gap-2">
+              {toast.variant === 'success' && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
+              {toast.variant === 'error' && <AlertCircle className="h-4 w-4 text-red-600" />}
+              {(toast.variant === 'info' || toast.variant === 'warning') && (
+                <Info className="h-4 w-4 text-secondary" />
+              )}
+              <span>{toast.title}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => removeToast(toast.id)}
+              className="text-muted-foreground hover:text-primary"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+    </ToastContext.Provider>
+  );
+}
+
+// eslint-disable-next-line react-refresh/only-export-components
+export function useToast(): ToastContextValue {
+  const ctx = useContext(ToastContext);
+  if (!ctx) {
+    throw new Error('useToast must be used within a ToastProvider');
+  }
+  return ctx;
+}

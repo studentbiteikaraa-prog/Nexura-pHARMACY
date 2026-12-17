@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Concept C: Modern Minimalist — Pharmacy ERP & POS</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">+</div>
+        <div>
+          <div class="brand-title" data-i18n="brandName">Shifa Minimal ERP</div>
+          <div class="brand-sub" data-i18n="conceptLabel">Concept C · Modern Minimalist</div>
+        </div>
+      </div>
+      <nav class="nav-scroll" id="sidebarNav"></nav>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="page-title" id="pageTitle">Admin Dashboard</h1>
+          <span class="branch-pill" data-i18n="branchName">Main Branch · Lahore</span>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn" id="langToggle">اردو / EN</button>
+          <button class="btn btn-green" id="quickPosBtn" data-i18n="openPos">Open POS</button>
+        </div>
+      </header>
+      <main class="content" id="mainContent"></main>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

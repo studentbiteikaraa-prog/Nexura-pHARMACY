@@ -1,0 +1,49 @@
+{
+  "name": "@pharmacy-erp/api",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.typecheck.json --noEmit",
+    "start": "node dist/server.js",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate:deploy": "prisma migrate deploy",
+    "prisma:seed": "tsx prisma/seed.ts",
+    "test:db": "tsx --test tests/database.test.ts",
+    "test:auth": "tsx --test tests/auth.security.test.ts",
+    "test:inventory": "tsx --test tests/inventory.test.ts",
+    "test:pos": "tsx --test tests/pos.test.ts",
+    "test:purchases": "tsx --test tests/partiesPurchases.test.ts",
+    "test:hr": "tsx --test tests/hrPayroll.test.ts",
+    "test:finance": "tsx --test tests/accountingFinance.test.ts",
+    "test:dashboard": "tsx --test tests/dashboardAnalytics.test.ts",
+    "test:pharmacy": "tsx --test tests/pharmacyAdvanced.test.ts",
+    "test:qa": "tsx --test tests/qaPerformance.test.ts"
+  },
+  "dependencies": {
+    "@pharmacy-erp/shared": "*",
+    "@prisma/client": "^6.2.1",
+    "argon2": "^0.41.1",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "pino": "^9.6.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/cookie-parser": "^1.4.7",
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.7",
+    "@types/node": "^22.10.2",
+    "@types/supertest": "^6.0.2",
+    "prisma": "^6.2.1",
+    "supertest": "^7.0.0",
+    "tsx": "^4.19.2"
+  }
+}
