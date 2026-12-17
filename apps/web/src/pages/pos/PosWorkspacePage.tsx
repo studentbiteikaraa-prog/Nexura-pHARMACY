@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { motion } from 'motion/react';
 import type {
   CustomerDto,
   MedicineSafetyWarningDto,
@@ -413,11 +414,14 @@ export function PosWorkspacePage() {
                 {catalog.map((item) => {
                   const fefoBatch = item.batches[0];
                   return (
-                    <button
+                    <motion.button
                       key={item.id}
                       type="button"
+                      whileHover={{ y: -2 }}
+                      whileTap={{ scale: 0.98 }}
+                      transition={{ duration: 0.12 }}
                       onClick={() => addCatalogItemToCart(item)}
-                      className="rounded-md border bg-card p-3 text-start transition-colors hover:border-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      className="rounded-xl border bg-card p-3 text-start shadow-sm transition-colors hover:border-secondary hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <div className="flex items-center justify-between gap-1">
                         <span className="truncate font-semibold text-primary">
@@ -442,7 +446,7 @@ export function PosWorkspacePage() {
                           {t('pos.stockLabel')}: {formatNumber(item.totalAvailableBase, lang)}
                         </Badge>
                       </div>
-                    </button>
+                    </motion.button>
                   );
                 })}
               </div>

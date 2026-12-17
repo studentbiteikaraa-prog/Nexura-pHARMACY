@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { motion } from 'motion/react';
 import {
   Activity,
   BarChart3,
@@ -25,6 +26,7 @@ import { PERMISSIONS, type PermissionCode } from '@pharmacy-erp/shared';
 import type { BreadcrumbItem } from '@/components/layout/Breadcrumbs';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { AppSidebar, type SidebarNavGroup } from '@/components/layout/AppSidebar';
+import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocale, type TranslationKey } from '@/contexts/LocaleContext';
 
@@ -249,8 +251,24 @@ export function AdminLayout({
           onSearchChange={setGlobalSearch}
         />
 
-        <main className="flex-1 p-4 md:p-6">{children}</main>
+        <motion.main
+          key={titleKey}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          className="flex-1 p-4 pb-20 md:p-6 md:pb-6"
+        >
+          {children}
+        </motion.main>
       </div>
+      <MobileBottomNav
+        items={[
+          { to: '/admin', label: t('nav.dashboard'), icon: LayoutDashboard, end: true },
+          { to: '/admin/pos', label: t('nav.pos'), icon: ShoppingCart },
+          { to: '/admin/medicines', label: t('nav.medicines'), icon: Pill },
+          { to: '/admin/batches-expiry', label: t('nav.batchesExpiry'), icon: Activity },
+        ]}
+      />
     </div>
   );
 }
