@@ -3,6 +3,7 @@ import { Camera } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ModalDialog } from '@/components/ui/dialog';
 import { useLocale } from '@/contexts/LocaleContext';
+import { usePreferences } from '@/contexts/PreferencesContext';
 
 interface BarcodeQrScannerModalProps {
   open: boolean;
@@ -12,6 +13,7 @@ interface BarcodeQrScannerModalProps {
 
 export function BarcodeQrScannerModal({ open, onClose, onDetected }: BarcodeQrScannerModalProps) {
   const { t } = useLocale();
+  const { playSound } = usePreferences();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
@@ -58,6 +60,7 @@ export function BarcodeQrScannerModal({ open, onClose, onDetected }: BarcodeQrSc
           try {
             const codes = await detector.detect(videoRef.current);
             if (codes[0]?.rawValue) {
+              playSound('scan');
               onDetected(codes[0].rawValue);
               onClose();
               return;
@@ -80,7 +83,7 @@ export function BarcodeQrScannerModal({ open, onClose, onDetected }: BarcodeQrSc
       cancelAnimationFrame(rafId);
       stream?.getTracks().forEach((tr) => tr.stop());
     };
-  }, [open, onClose, onDetected, t]);
+  }, [open, onClose, onDetected, playSound, t]);
 
   return (
     <ModalDialog open={open} onClose={onClose} title={t('pos.cameraScan')}>

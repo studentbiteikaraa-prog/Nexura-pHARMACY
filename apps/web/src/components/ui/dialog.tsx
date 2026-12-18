@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Button } from '@/components/ui/button';
 import { useLocale } from '@/contexts/LocaleContext';
+import { usePreferences } from '@/contexts/PreferencesContext';
 
 interface ModalDialogProps {
   open: boolean;
@@ -22,15 +23,17 @@ export function ModalDialog({
   maxWidthClass = 'max-w-lg',
 }: ModalDialogProps) {
   const { t } = useLocale();
+  const { playSound } = usePreferences();
 
   useEffect(() => {
     if (!open) return;
+    playSound('modal');
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open, onClose, playSound]);
 
   return (
     <AnimatePresence>

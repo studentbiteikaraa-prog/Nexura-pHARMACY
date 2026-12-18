@@ -4,6 +4,7 @@ import { Printer } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ModalDialog } from '@/components/ui/dialog';
 import { useLocale } from '@/contexts/LocaleContext';
+import { usePreferences } from '@/contexts/PreferencesContext';
 import { formatPKR } from '@/utils/currency';
 import { formatDisplayDate } from '@/utils/date';
 
@@ -16,6 +17,7 @@ interface InvoicePrintModalProps {
 
 export function InvoicePrintModal({ invoice, onClose }: InvoicePrintModalProps) {
   const { t, lang } = useLocale();
+  const { playSound } = usePreferences();
   const [format, setFormat] = useState<PrintFormat>('80mm');
 
   if (!invoice) return null;
@@ -54,7 +56,14 @@ export function InvoicePrintModal({ invoice, onClose }: InvoicePrintModalProps) 
               {t('pos.formatA4')}
             </Button>
           </div>
-          <Button variant="secondary" size="sm" onClick={() => window.print()}>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              playSound('print');
+              window.print();
+            }}
+          >
             <Printer className="h-3.5 w-3.5" />
             <span>{t('pos.printNow')}</span>
           </Button>
