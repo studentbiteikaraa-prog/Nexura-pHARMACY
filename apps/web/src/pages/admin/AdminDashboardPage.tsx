@@ -1,8 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AdminDashboardDto } from '@pharmacy-erp/shared';
-import { RefreshCw } from 'lucide-react';
+import {
+  AlertTriangle,
+  Banknote,
+  Building2,
+  Package,
+  RefreshCw,
+  TrendingUp,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { motion } from 'motion/react';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
@@ -35,6 +46,7 @@ export function AdminDashboardPage() {
   const today = new Date().toISOString().slice(0, 10);
   const [from, setFrom] = useState(`${today.slice(0, 7)}-01`);
   const [to, setTo] = useState(today);
+  const [breakdownView, setBreakdownView] = useState<'DAILY' | 'WEEKLY' | 'MONTHLY'>('MONTHLY');
   const [data, setData] = useState<AdminDashboardDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -94,68 +106,113 @@ export function AdminDashboardPage() {
       label: t('dashboard.todaysSales'),
       value: formatPKR(data.kpis.todaySales, lang),
       tone: 'text-primary',
+      icon: Banknote,
+      iconBg: 'bg-teal-50 text-secondary',
     },
     {
       label: t('dashboard.monthlySales'),
       value: formatPKR(data.kpis.monthlySales, lang),
       tone: 'text-primary',
+      icon: TrendingUp,
+      iconBg: 'bg-slate-100 text-primary',
     },
     {
       label: t('dashboard.grossProfit'),
       value: formatPKR(data.kpis.grossProfit, lang),
       tone: 'text-secondary',
+      icon: Wallet,
+      iconBg: 'bg-teal-50 text-secondary',
     },
     {
       label: t('dashboard.netProfitMtd'),
       value: formatPKR(data.kpis.netProfit, lang),
       tone: data.kpis.netProfit >= 0 ? 'text-emerald-700' : 'text-red-600',
+      icon: TrendingUp,
+      iconBg: 'bg-emerald-50 text-emerald-700',
     },
     {
       label: t('dashboard.dailyExpenses'),
       value: formatPKR(data.kpis.dailyExpenses, lang),
       tone: 'text-primary',
+      icon: Wallet,
+      iconBg: 'bg-slate-100 text-primary',
     },
     {
       label: t('dashboard.monthlyExpenses'),
       value: formatPKR(data.kpis.monthlyExpenses, lang),
       tone: 'text-primary',
+      icon: Wallet,
+      iconBg: 'bg-slate-100 text-primary',
     },
     {
       label: t('dashboard.totalStockValue'),
       value: formatPKR(data.kpis.totalStockValue, lang),
       tone: 'text-primary',
+      icon: Package,
+      iconBg: 'bg-teal-50 text-secondary',
     },
     {
       label: t('dashboard.lowStockMedicines'),
       value: String(data.kpis.lowStockMedicines),
       tone: data.kpis.lowStockMedicines > 0 ? 'text-amber-700' : 'text-primary',
+      icon: AlertTriangle,
+      iconBg: 'bg-amber-50 text-amber-700',
     },
     {
       label: t('dashboard.expiringSoon'),
       value: String(data.kpis.nearExpiryBatches),
       tone: data.kpis.nearExpiryBatches > 0 ? 'text-amber-700' : 'text-primary',
+      icon: AlertTriangle,
+      iconBg: 'bg-amber-50 text-amber-700',
     },
     {
       label: t('dashboard.expiredStock'),
       value: String(data.kpis.expiredStock),
       tone: data.kpis.expiredStock > 0 ? 'text-red-600' : 'text-primary',
+      icon: AlertTriangle,
+      iconBg: 'bg-red-50 text-red-600',
     },
     {
       label: t('dashboard.customerReceivables'),
       value: formatPKR(data.kpis.customerReceivables, lang),
       tone: 'text-amber-700',
+      icon: Users,
+      iconBg: 'bg-amber-50 text-amber-700',
     },
     {
       label: t('dashboard.supplierPayables'),
       value: formatPKR(data.kpis.supplierPayables, lang),
       tone: 'text-amber-700',
+      icon: Building2,
+      iconBg: 'bg-amber-50 text-amber-700',
     },
     {
       label: t('dashboard.totalStaff'),
       value: String(data.kpis.totalStaff),
       tone: 'text-secondary',
+      icon: Users,
+      iconBg: 'bg-teal-50 text-secondary',
     },
   ];
+
+  const breakdownData =
+    breakdownView === 'WEEKLY'
+      ? data.charts.weeklySalesTrend.map((d) => ({
+          label: d.day,
+          primary: d.amount,
+          secondary: 0,
+        }))
+      : breakdownView === 'DAILY'
+        ? data.charts.salesVsExpenses.map((d) => ({
+            label: d.period,
+            primary: d.sales,
+            secondary: d.expenses,
+          }))
+        : data.charts.monthlyProfitTrend.map((d) => ({
+            label: d.month,
+            primary: d.grossProfit,
+            secondary: d.netProfit,
+          }));
 
   return (
     <motion.div
@@ -164,43 +221,125 @@ export function AdminDashboardPage() {
       transition={{ duration: 0.2 }}
       className="space-y-5"
     >
-      {/* Date Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-white p-3">
-        <DateRangePresets
-          from={from}
-          to={to}
-          onChange={(f, tVal) => {
-            setFrom(f);
-            setTo(tVal);
-          }}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => void loadDashboard(true)}
-          disabled={loading}
-          aria-label={t('retry')}
-        >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-        </Button>
-      </div>
+      {/* TailAdmin-style Overview Header + Date Filter Bar */}
+      <Card className="p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-primary">{t('nav.dashboard')}</h2>
+            <p className="text-xs text-muted-foreground">{t('appSubtitle')}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <DateRangePresets
+              from={from}
+              to={to}
+              onChange={(f, tVal) => {
+                setFrom(f);
+                setTo(tVal);
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void loadDashboard(true)}
+              disabled={loading}
+              aria-label={t('retry')}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+            </Button>
+          </div>
+        </div>
 
-      {/* 13 KPI Cards Grid */}
-      <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-        {kpiCards.map((card) => (
-          <Card key={card.label} className="shadow-sm">
-            <CardHeader className="pb-1 pt-3.5">
-              <CardTitle className="text-[11px] font-medium text-muted-foreground">
-                {card.label}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pb-3.5">
-              <div className={`text-lg font-bold ${card.tone}`}>{card.value}</div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+        {/* 13 KPI Cards Grid */}
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {kpiCards.map((card) => {
+            const Icon = card.icon;
+            return (
+              <div
+                key={card.label}
+                className="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition-shadow hover:shadow-md"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">{card.label}</span>
+                  <span className={`grid h-8 w-8 place-items-center rounded-lg ${card.iconBg}`}>
+                    <Icon className="h-4 w-4" />
+                  </span>
+                </div>
+                <div className={`mt-2 text-xl font-bold ${card.tone}`}>{card.value}</div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      {/* Revenue & Profit Breakdown Area Chart (Daily / Weekly / Monthly) */}
+      <Card className="shadow-sm">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+          <div>
+            <CardTitle className="text-sm font-bold text-primary">
+              {t('dashboard.monthlyProfitLine')}
+            </CardTitle>
+            <p className="text-[11px] text-muted-foreground">{t('dashboard.afterOpexPayroll')}</p>
+          </div>
+          <div className="inline-flex rounded-lg border bg-muted/40 p-0.5 text-xs">
+            {(['DAILY', 'WEEKLY', 'MONTHLY'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setBreakdownView(mode)}
+                className={`rounded-md px-3 py-1 font-medium transition-colors ${
+                  breakdownView === mode
+                    ? 'bg-white text-primary shadow-sm'
+                    : 'text-muted-foreground hover:text-primary'
+                }`}
+              >
+                {mode === 'DAILY' ? 'Daily' : mode === 'WEEKLY' ? 'Weekly' : 'Monthly'}
+              </button>
+            ))}
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="h-[250px] w-full" aria-label={t('dashboard.monthlyProfitLine')}>
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={breakdownData}>
+                <defs>
+                  <linearGradient id="nexuraTealGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#0d9488" stopOpacity={0.28} />
+                    <stop offset="95%" stopColor="#0d9488" stopOpacity={0.0} />
+                  </linearGradient>
+                  <linearGradient id="nexuraNavyGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#0f2942" stopOpacity={0.22} />
+                    <stop offset="95%" stopColor="#0f2942" stopOpacity={0.0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="label" tick={{ fill: '#64748b', fontSize: 10 }} />
+                <YAxis tick={{ fill: '#64748b', fontSize: 10 }} />
+                <Tooltip formatter={(v) => pkrTick(Number(v))} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Area
+                  type="monotone"
+                  dataKey="primary"
+                  name={breakdownView === 'MONTHLY' ? t('dashboard.grossProfit') : t('nav.sales')}
+                  stroke="#0d9488"
+                  strokeWidth={2}
+                  fill="url(#nexuraTealGrad)"
+                />
+                <Area
+                  type="monotone"
+                  dataKey="secondary"
+                  name={
+                    breakdownView === 'MONTHLY' ? t('dashboard.netProfitMtd') : t('nav.expenses')
+                  }
+                  stroke="#0f2942"
+                  strokeWidth={2}
+                  fill="url(#nexuraNavyGrad)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Row 1: Sales vs Expenses Bar Chart & Monthly Profit Line Chart */}
       <div className="grid gap-4 lg:grid-cols-2">

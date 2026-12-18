@@ -142,7 +142,7 @@ test('POS & Billing Suite: Scan, Search, Multi-Product, Split/Partial, Concurren
   assert.equal(saleRes.body.data.paidAmount, 70);
   assert.equal(saleRes.body.data.remainingBalance, 29);
   assert.equal(saleRes.body.data.paymentStatus, 'PARTIAL');
-  assert.equal(saleRes.body.data.branchName, 'Al-Shifa Main Branch');
+  assert.equal(saleRes.body.data.branchName, 'Nexra Pharmacy — Okara');
 
   // 9. Duplicate checkout with same idempotencyKey returns original invoice without re-deducting stock
   const dupRes = await cashier.post('/api/v1/pos/sales').send(payload);

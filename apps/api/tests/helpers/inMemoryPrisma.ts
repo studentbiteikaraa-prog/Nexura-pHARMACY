@@ -32,7 +32,7 @@ export async function createInMemoryAuthPrisma(): Promise<SeededTestContext> {
   const adminUserId = crypto.randomUUID();
   const cashierUserId = crypto.randomUUID();
 
-  const branch = { id: branchId, code: 'MAIN-LHR', name: 'Al-Shifa Main Branch', isActive: true };
+  const branch = { id: branchId, code: 'MAIN-LHR', name: 'Nexra Pharmacy — Okara', isActive: true };
 
   const allPermCodes = Object.values(PERMISSIONS);
   const permissions = allPermCodes.map((code) => ({

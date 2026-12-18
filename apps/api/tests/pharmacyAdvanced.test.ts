@@ -243,7 +243,7 @@ test('Phase 11: Prescriptions, Alternatives, Safety Warnings, Expiry, Reorder, L
     .put('/api/v1/pharmacy/settings')
     .set('Cookie', adminCookies)
     .send({
-      shopName: 'Al-Shifa Clinical Pharmacy',
+      shopName: 'Nexra Pharmacy',
       shopPhone: '+92-42-35761234',
       shopAddress: 'Gulberg III, Lahore',
       drugLicenseNo: 'DL-LHR-2026-0842',

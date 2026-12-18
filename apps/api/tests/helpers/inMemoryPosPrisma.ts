@@ -91,7 +91,7 @@ export async function createInMemoryPosPrisma() {
       ...s,
       branch: {
         id: inv.branchId,
-        name: 'Al-Shifa Main Branch',
+        name: 'Nexra Pharmacy — Okara',
         address: 'Lahore',
         phone: '042-35710001',
         licenseNo: 'DRAP-001',
