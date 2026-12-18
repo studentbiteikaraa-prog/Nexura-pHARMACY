@@ -56,6 +56,8 @@ export function MedicineInventoryPage() {
   const [formCategoryId, setFormCategoryId] = useState('');
   const [subcategoryId, setSubcategoryId] = useState('');
   const [manufacturerId, setManufacturerId] = useState('');
+  const [newMfgName, setNewMfgName] = useState('');
+  const [addingMfg, setAddingMfg] = useState(false);
   const [baseUnitId, setBaseUnitId] = useState('');
   const [dosageForm, setDosageForm] = useState('Tablet');
   const [strength, setStrength] = useState('');
@@ -595,17 +597,60 @@ export function MedicineInventoryPage() {
               <label className="mb-1 block font-semibold text-primary">
                 {t('inventory.manufacturer')}
               </label>
-              <select
-                value={manufacturerId}
-                onChange={(e) => setManufacturerId(e.target.value)}
-                className="w-full rounded border bg-card px-2.5 py-1.5"
-              >
-                {manufacturers.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </select>
+              <div className="flex gap-1.5">
+                <select
+                  value={manufacturerId}
+                  onChange={(e) => setManufacturerId(e.target.value)}
+                  className="flex-1 rounded border bg-card px-2.5 py-1.5"
+                >
+                  {manufacturers.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+                </select>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAddingMfg((v) => !v)}
+                >
+                  +
+                </Button>
+              </div>
+              {addingMfg && (
+                <div className="mt-1.5 flex gap-1.5">
+                  <input
+                    value={newMfgName}
+                    onChange={(e) => setNewMfgName(e.target.value)}
+                    placeholder="New Manufacturer (e.g. Abbott)"
+                    className="flex-1 rounded border px-2 py-1 text-xs"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={async () => {
+                      if (!newMfgName.trim()) return;
+                      try {
+                        const created = await inventoryService.createManufacturer(newMfgName.trim());
+                        setManufacturers((prev) => [...prev, created]);
+                        setManufacturerId(created.id);
+                        setNewMfgName('');
+                        setAddingMfg(false);
+                        pushToast(t('common.previewToast'), 'success');
+                      } catch (err) {
+                        pushToast(
+                          err instanceof ApiClientError ? err.message : t('errorTitle'),
+                          'error',
+                        );
+                      }
+                    }}
+                  >
+                    Add
+                  </Button>
+                </div>
+              )}
             </div>
             <div>
               <label className="mb-1 block font-semibold text-primary">

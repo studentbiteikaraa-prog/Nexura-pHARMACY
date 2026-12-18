@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
 import { X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useLocale } from '@/contexts/LocaleContext';
 
 export interface SidebarNavItem {
@@ -100,7 +101,7 @@ export function AppSidebar({
     <>
       {/* Desktop & Tablet Sidebar */}
       <aside
-        className={`hidden shrink-0 border-e border-white/10 transition-all duration-150 md:block ${
+        className={`hidden shrink-0 border-e border-white/10 transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] md:block ${
           collapsed ? 'w-[68px]' : 'w-[248px]'
         }`}
       >
@@ -108,12 +109,30 @@ export function AppSidebar({
       </aside>
 
       {/* Mobile Slide-Over Drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex md:hidden" role="dialog" aria-modal="true">
-          <div className="w-[260px] shrink-0 shadow-xl">{renderContent(true)}</div>
-          <div className="flex-1 bg-slate-900/50" onClick={onCloseMobile} aria-hidden="true" />
-        </div>
-      )}
+      <AnimatePresence>
+        {mobileOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.18 }}
+            className="fixed inset-0 z-50 flex md:hidden"
+            role="dialog"
+            aria-modal="true"
+          >
+            <motion.div
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%' }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="w-[260px] shrink-0 shadow-xl"
+            >
+              {renderContent(true)}
+            </motion.div>
+            <div className="flex-1 bg-slate-900/50 backdrop-blur-[1px]" onClick={onCloseMobile} aria-hidden="true" />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 }

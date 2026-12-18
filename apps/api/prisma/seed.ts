@@ -132,6 +132,7 @@ async function seedSystemBaseline() {
     { code: 'PCS', name: 'Piece', nameUr: 'عدد' },
     { code: 'AMP', name: 'Ampoule', nameUr: 'ایمپول' },
     { code: 'VIAL', name: 'Vial', nameUr: 'وائیل' },
+    { code: 'JAR', name: 'Jar', nameUr: 'جار' },
   ];
   for (const u of units) {
     await prisma.medicineUnit.upsert({ where: { code: u.code }, update: {}, create: u });
@@ -484,6 +485,64 @@ async function seedDemoData(branchId: string, adminRoleId: string, cashierRoleId
         },
       });
     }
+  }
+
+  const jarUnit = await prisma.medicineUnit.findUniqueOrThrow({ where: { code: 'JAR' } });
+
+  const jarMed = await prisma.medicine.upsert({
+    where: { sku: 'DEMO-JAR-CAL' },
+    update: {},
+    create: {
+      sku: 'DEMO-JAR-CAL',
+      brandName: '[DEMO] Calcium + Vit D Jar 100s',
+      genericName: 'Calcium Carbonate + Cholecalciferol',
+      dosageForm: 'Tablet',
+      strength: '500mg',
+      categoryId: catAnalgesic.id,
+      manufacturerId: mfgGsk.id,
+      baseUnitId: tabUnit.id,
+      reorderLevel: 50,
+      defaultPurchasePrice: 5,
+      defaultRetailPrice: 9,
+      isDemo: true,
+    },
+  });
+  await prisma.medicineUnitConversion.upsert({
+    where: {
+      medicineId_fromUnitId_toUnitId: {
+        medicineId: jarMed.id,
+        fromUnitId: jarUnit.id,
+        toUnitId: tabUnit.id,
+      },
+    },
+    update: {},
+    create: {
+      medicineId: jarMed.id,
+      fromUnitId: jarUnit.id,
+      toUnitId: tabUnit.id,
+      conversionFactor: 100,
+      isDefaultSale: false,
+    },
+  });
+  const hasJarBatch = await prisma.medicineBatch.findFirst({
+    where: { branchId, medicineId: jarMed.id },
+  });
+  if (!hasJarBatch) {
+    await prisma.medicineBatch.create({
+      data: {
+        branchId,
+        medicineId: jarMed.id,
+        batchNumber: 'B-JAR-26',
+        mfgDate: new Date('2026-01-01T00:00:00.000Z'),
+        expiryDate: new Date('2027-12-31T00:00:00.000Z'),
+        purchasePrice: 5,
+        salePrice: 9,
+        wholesalePrice: 5,
+        specialPrice: 8,
+        receivedQuantity: 300,
+        quantityAvailable: 300,
+      },
+    });
   }
 
   console.log('✅ Development-only [DEMO] seed records inserted safely (Argon2id hashed).');

@@ -52,6 +52,11 @@ export const inventoryService = {
     return res.data ?? [];
   },
 
+  async createManufacturer(name: string, country = 'Pakistan'): Promise<ManufacturerDto> {
+    const res = await apiClient.post<ManufacturerDto>('/manufacturers', { name, country });
+    return res.data!;
+  },
+
   async listMedicines(params?: { search?: string; categoryId?: string }): Promise<MedicineDto[]> {
     const q = new URLSearchParams();
     if (params?.search) q.set('search', params.search);

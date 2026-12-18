@@ -7,7 +7,7 @@ import type { ActorContext } from './inventory.service.js';
 const SETTINGS_KEY = 'pharmacy_config';
 
 export const DEFAULT_PHARMACY_SETTINGS: PharmacySettingsDto = {
-  shopName: 'Nexra Pharmacy',
+  shopName: 'Nexura Pharmacy',
   shopPhone: '+92-42-35761234',
   shopAddress: 'MA Jinnah Road, Okara',
   drugLicenseNo: 'DL-LHR-2026-0842',

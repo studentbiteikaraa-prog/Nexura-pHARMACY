@@ -29,6 +29,7 @@ import {
   YAxis,
 } from 'recharts';
 import { DateRangePresets } from '@/components/shared/DateRangePresets';
+import { AnimatedCounter } from '@/components/ui/animated-counter';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -104,91 +105,104 @@ export function AdminDashboardPage() {
   const kpiCards = [
     {
       label: t('dashboard.todaysSales'),
-      value: formatPKR(data.kpis.todaySales, lang),
+      raw: data.kpis.todaySales,
+      isCurrency: true,
       tone: 'text-primary',
       icon: Banknote,
       iconBg: 'bg-teal-50 text-secondary',
     },
     {
       label: t('dashboard.monthlySales'),
-      value: formatPKR(data.kpis.monthlySales, lang),
+      raw: data.kpis.monthlySales,
+      isCurrency: true,
       tone: 'text-primary',
       icon: TrendingUp,
       iconBg: 'bg-slate-100 text-primary',
     },
     {
       label: t('dashboard.grossProfit'),
-      value: formatPKR(data.kpis.grossProfit, lang),
+      raw: data.kpis.grossProfit,
+      isCurrency: true,
       tone: 'text-secondary',
       icon: Wallet,
       iconBg: 'bg-teal-50 text-secondary',
     },
     {
       label: t('dashboard.netProfitMtd'),
-      value: formatPKR(data.kpis.netProfit, lang),
+      raw: data.kpis.netProfit,
+      isCurrency: true,
       tone: data.kpis.netProfit >= 0 ? 'text-emerald-700' : 'text-red-600',
       icon: TrendingUp,
       iconBg: 'bg-emerald-50 text-emerald-700',
     },
     {
       label: t('dashboard.dailyExpenses'),
-      value: formatPKR(data.kpis.dailyExpenses, lang),
+      raw: data.kpis.dailyExpenses,
+      isCurrency: true,
       tone: 'text-primary',
       icon: Wallet,
       iconBg: 'bg-slate-100 text-primary',
     },
     {
       label: t('dashboard.monthlyExpenses'),
-      value: formatPKR(data.kpis.monthlyExpenses, lang),
+      raw: data.kpis.monthlyExpenses,
+      isCurrency: true,
       tone: 'text-primary',
       icon: Wallet,
       iconBg: 'bg-slate-100 text-primary',
     },
     {
       label: t('dashboard.totalStockValue'),
-      value: formatPKR(data.kpis.totalStockValue, lang),
+      raw: data.kpis.totalStockValue,
+      isCurrency: true,
       tone: 'text-primary',
       icon: Package,
       iconBg: 'bg-teal-50 text-secondary',
     },
     {
       label: t('dashboard.lowStockMedicines'),
-      value: String(data.kpis.lowStockMedicines),
+      raw: data.kpis.lowStockMedicines,
+      isCurrency: false,
       tone: data.kpis.lowStockMedicines > 0 ? 'text-amber-700' : 'text-primary',
       icon: AlertTriangle,
       iconBg: 'bg-amber-50 text-amber-700',
     },
     {
       label: t('dashboard.expiringSoon'),
-      value: String(data.kpis.nearExpiryBatches),
+      raw: data.kpis.nearExpiryBatches,
+      isCurrency: false,
       tone: data.kpis.nearExpiryBatches > 0 ? 'text-amber-700' : 'text-primary',
       icon: AlertTriangle,
       iconBg: 'bg-amber-50 text-amber-700',
     },
     {
       label: t('dashboard.expiredStock'),
-      value: String(data.kpis.expiredStock),
+      raw: data.kpis.expiredStock,
+      isCurrency: false,
       tone: data.kpis.expiredStock > 0 ? 'text-red-600' : 'text-primary',
       icon: AlertTriangle,
       iconBg: 'bg-red-50 text-red-600',
     },
     {
       label: t('dashboard.customerReceivables'),
-      value: formatPKR(data.kpis.customerReceivables, lang),
+      raw: data.kpis.customerReceivables,
+      isCurrency: true,
       tone: 'text-amber-700',
       icon: Users,
       iconBg: 'bg-amber-50 text-amber-700',
     },
     {
       label: t('dashboard.supplierPayables'),
-      value: formatPKR(data.kpis.supplierPayables, lang),
+      raw: data.kpis.supplierPayables,
+      isCurrency: true,
       tone: 'text-amber-700',
       icon: Building2,
       iconBg: 'bg-amber-50 text-amber-700',
     },
     {
       label: t('dashboard.totalStaff'),
-      value: String(data.kpis.totalStaff),
+      raw: data.kpis.totalStaff,
+      isCurrency: false,
       tone: 'text-secondary',
       icon: Users,
       iconBg: 'bg-teal-50 text-secondary',
@@ -265,7 +279,12 @@ export function AdminDashboardPage() {
                     <Icon className="h-4 w-4" />
                   </span>
                 </div>
-                <div className={`mt-2 text-xl font-bold ${card.tone}`}>{card.value}</div>
+                <div className={`mt-2 text-xl font-bold ${card.tone}`}>
+                  <AnimatedCounter
+                    value={card.raw}
+                    formatter={(n) => (card.isCurrency ? formatPKR(n, lang) : String(Math.round(n)))}
+                  />
+                </div>
               </div>
             );
           })}
