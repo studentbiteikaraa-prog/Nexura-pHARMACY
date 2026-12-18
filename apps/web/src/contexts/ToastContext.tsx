@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
+import { usePreferences } from '@/contexts/PreferencesContext';
 
 export type ToastVariant = 'success' | 'error' | 'info' | 'warning';
 
@@ -18,6 +19,7 @@ const ToastContext = createContext<ToastContextValue | undefined>(undefined);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const { playSound } = usePreferences();
 
   const removeToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((item) => item.id !== id));
@@ -25,11 +27,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
   const pushToast = useCallback(
     (title: string, variant: ToastVariant = 'info') => {
+      if (variant === 'success') playSound('success');
+      else if (variant === 'error' || variant === 'warning') playSound('error');
       const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       setToasts((prev) => [...prev, { id, title, variant }]);
       setTimeout(() => removeToast(id), 3500);
     },
-    [removeToast],
+    [playSound, removeToast],
   );
 
   return (

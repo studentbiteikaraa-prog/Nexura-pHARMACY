@@ -3,6 +3,7 @@ import { PERMISSIONS } from '@pharmacy-erp/shared';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { LocaleProvider } from '@/contexts/LocaleContext';
+import { PreferencesProvider } from '@/contexts/PreferencesContext';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { AdminLayout } from '@/layouts/AdminLayout';
 import { CashierLayout } from '@/layouts/CashierLayout';
@@ -54,9 +55,10 @@ function HomeRedirect() {
 export function App() {
   return (
     <LocaleProvider>
-      <ToastProvider>
-        <AuthProvider>
-          <BrowserRouter>
+      <AuthProvider>
+        <PreferencesProvider>
+          <ToastProvider>
+            <BrowserRouter>
             <Routes>
               <Route path="/" element={<HomeRedirect />} />
               <Route path="/login" element={<LoginPage />} />
@@ -362,9 +364,10 @@ export function App() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </BrowserRouter>
-        </AuthProvider>
-      </ToastProvider>
-    </LocaleProvider>
+        </ToastProvider>
+      </PreferencesProvider>
+    </AuthProvider>
+  </LocaleProvider>
   );
 }
 

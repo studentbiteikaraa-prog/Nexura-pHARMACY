@@ -1,9 +1,10 @@
 import { useNavigate } from 'react-router-dom';
-import { Languages, Menu, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
+import { Languages, Menu, Moon, PanelLeftClose, PanelLeftOpen, Search, Sun } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocale } from '@/contexts/LocaleContext';
+import { usePreferences } from '@/contexts/PreferencesContext';
 import { Breadcrumbs, type BreadcrumbItem } from './Breadcrumbs';
 import { NotificationCenter } from './NotificationCenter';
 import { UserMenu } from './UserMenu';
@@ -33,6 +34,7 @@ export function AppHeader({
 }: AppHeaderProps) {
   const { user } = useAuth();
   const { t, toggleLanguage } = useLocale();
+  const { resolvedTheme, updatePrefs, playSound } = usePreferences();
   const navigate = useNavigate();
 
   return (
@@ -85,7 +87,26 @@ export function AppHeader({
           </div>
         )}
 
-        <Button variant="outline" size="sm" onClick={toggleLanguage}>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label="Toggle theme"
+          onClick={() => {
+            playSound('click');
+            updatePrefs({ theme: resolvedTheme === 'dark' ? 'light' : 'dark' });
+          }}
+        >
+          {resolvedTheme === 'dark' ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
+        </Button>
+
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            playSound('click');
+            toggleLanguage();
+          }}
+        >
           <Languages className="h-3.5 w-3.5" />
           <span className="hidden sm:inline">{t('languageToggle')}</span>
         </Button>

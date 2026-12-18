@@ -27,6 +27,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmDialog, ModalDialog } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { useLocale } from '@/contexts/LocaleContext';
+import { usePreferences } from '@/contexts/PreferencesContext';
 import { useToast } from '@/contexts/ToastContext';
 import { ApiClientError } from '@/services/apiClient';
 import { posService } from '@/services/posService';
@@ -52,6 +53,7 @@ interface PaymentLineDraft {
 
 export function PosWorkspacePage() {
   const { t, lang } = useLocale();
+  const { playSound } = usePreferences();
   const { pushToast } = useToast();
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -229,6 +231,7 @@ export function PosWorkspacePage() {
         loyaltyRedeemPoints: Number(redeemPoints || 0) > 0 ? Number(redeemPoints) : undefined,
       });
       pushToast(t('pos.saleCompletedToast'), 'success');
+      playSound('checkout');
       setCart([]);
       setInvoiceDiscount('0');
       setRedeemPoints('0');
@@ -252,6 +255,7 @@ export function PosWorkspacePage() {
     heldSaleId,
     prescriptionId,
     redeemPoints,
+    playSound,
     pushToast,
     t,
     loadData,

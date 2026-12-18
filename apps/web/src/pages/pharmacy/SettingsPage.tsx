@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { PharmacySettingsDto } from '@pharmacy-erp/shared';
 import { Save } from 'lucide-react';
+import { AppearanceSettingsCard } from '@/components/settings/AppearanceSettingsCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useLocale } from '@/contexts/LocaleContext';
@@ -252,6 +253,8 @@ export function SettingsPage() {
           {t('settingsPage.saveSettings')}
         </Button>
       </div>
+
+      <AppearanceSettingsCard />
     </form>
   );
 }
