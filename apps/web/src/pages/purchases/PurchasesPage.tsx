@@ -6,7 +6,8 @@ import type {
   PurchaseReturnDto,
   SupplierDto,
 } from '@pharmacy-erp/shared';
-import { CheckCircle2, PackageCheck, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Camera, CheckCircle2, PackageCheck, Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { BarcodeQrScannerModal } from '@/components/pos/BarcodeQrScannerModal';
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -58,6 +59,47 @@ export function PurchasesPage() {
     'CASH' | 'BANK_TRANSFER' | 'CARD' | 'MOBILE_WALLET'
   >('CASH');
   const [lines, setLines] = useState<DraftLine[]>([]);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [grnBoxBreakdowns, setGrnBoxBreakdowns] = useState<
+    Record<string, { boxes: string; perBox: string; openQty: string }>
+  >({});
+
+  const handlePurchaseScan = (code: string) => {
+    const q = code.trim().toLowerCase();
+    const med = medicines.find(
+      (m) =>
+        m.sku.toLowerCase() === q ||
+        (m.barcode ?? '').toLowerCase() === q ||
+        (m.qrIdentifier ?? '').toLowerCase() === q,
+    );
+    if (!med) {
+      pushToast(`No medicine found for code: ${code.trim()}`, 'warning');
+      return;
+    }
+    setLines((prev) => {
+      const idx = prev.findIndex((l) => l.medicineId === med.id);
+      if (idx >= 0) {
+        return prev.map((l, i) =>
+          i === idx ? { ...l, quantityOrdered: String(Number(l.quantityOrdered || 0) + 1) } : l,
+        );
+      }
+      return [
+        ...prev,
+        {
+          medicineId: med.id,
+          unitId: med.baseUnitId,
+          batchNumber: `B-${med.sku.slice(-3)}-${new Date().getFullYear().toString().slice(-2)}`,
+          mfgDate: '2026-01-01',
+          expiryDate: '2027-12-31',
+          quantityOrdered: '1',
+          bonusQtyBase: '0',
+          unitCostBase: String(med.defaultPurchasePrice),
+          salePriceBase: String(med.defaultRetailPrice),
+        },
+      ];
+    });
+    pushToast(`Added ${med.brandName} to Purchase`, 'success');
+  };
 
   const [receiveTarget, setReceiveTarget] = useState<PurchaseInvoiceDto | null>(null);
   const [receiveQtys, setReceiveQtys] = useState<Record<string, string>>({});
@@ -454,15 +496,21 @@ export function PurchasesPage() {
           <div className="space-y-2 rounded border border-border p-3">
             <div className="flex items-center justify-between">
               <strong className="text-foreground">{t('purchases.medicine')}</strong>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setLines((prev) => [...prev, makeBlankLine()])}
-              >
-                <Plus className="h-3.5 w-3.5" />
-                <span>{t('purchases.addLineItem')}</span>
-              </Button>
+              <div className="flex gap-1.5">
+                <Button type="button" variant="outline" size="sm" onClick={() => setScannerOpen(true)}>
+                  <Camera className="h-3.5 w-3.5" />
+                  <span>Scan QR</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setLines((prev) => [...prev, makeBlankLine()])}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>{t('purchases.addLineItem')}</span>
+                </Button>
+              </div>
             </div>
             <div className="max-h-60 space-y-2 overflow-y-auto">
               {lines.map((line, idx) => (
@@ -779,6 +827,20 @@ export function PurchasesPage() {
               <tbody className="divide-y">
                 {receiveTarget.items.map((item) => {
                   const remaining = item.quantityBase - item.quantityReceivedBase;
+                  const bd = grnBoxBreakdowns[item.id] ?? { boxes: '0', perBox: '10', openQty: '0' };
+                  const updateBreakdown = (patch: Partial<typeof bd>) => {
+                    const next = { ...bd, ...patch };
+                    setGrnBoxBreakdowns((prev) => ({ ...prev, [item.id]: next }));
+                    const total = Math.min(
+                      remaining,
+                      Math.max(
+                        0,
+                        Number(next.boxes || 0) * Number(next.perBox || 0) +
+                          Number(next.openQty || 0),
+                      ),
+                    );
+                    setReceiveQtys((prev) => ({ ...prev, [item.id]: String(total) }));
+                  };
                   return (
                     <tr key={item.id}>
                       <td className="p-2 font-medium">{item.medicineName}</td>
@@ -786,17 +848,53 @@ export function PurchasesPage() {
                       <td className="p-2 text-end">{item.quantityBase}</td>
                       <td className="p-2 text-end">{item.quantityReceivedBase}</td>
                       <td className="p-2 text-end">
-                        <input
-                          type="number"
-                          min={0}
-                          max={remaining}
-                          disabled={remaining <= 0}
-                          value={receiveQtys[item.id] ?? '0'}
-                          onChange={(e) =>
-                            setReceiveQtys((prev) => ({ ...prev, [item.id]: e.target.value }))
-                          }
-                          className="w-24 rounded border border-border px-2 py-1 text-end"
-                        />
+                        <div className="flex flex-col items-end gap-1">
+                          <div className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="Boxes"
+                              disabled={remaining <= 0}
+                              value={bd.boxes}
+                              onChange={(e) => updateBreakdown({ boxes: e.target.value })}
+                              className="w-12 rounded border px-1 py-0.5 text-end"
+                              title="Boxes"
+                            />
+                            <span>×</span>
+                            <input
+                              type="number"
+                              min={1}
+                              placeholder="Per Box"
+                              disabled={remaining <= 0}
+                              value={bd.perBox}
+                              onChange={(e) => updateBreakdown({ perBox: e.target.value })}
+                              className="w-12 rounded border px-1 py-0.5 text-end"
+                              title="Units per Box"
+                            />
+                            <span>+</span>
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="Open"
+                              disabled={remaining <= 0}
+                              value={bd.openQty}
+                              onChange={(e) => updateBreakdown({ openQty: e.target.value })}
+                              className="w-12 rounded border px-1 py-0.5 text-end"
+                              title="Open Strips / Pieces"
+                            />
+                          </div>
+                          <input
+                            type="number"
+                            min={0}
+                            max={remaining}
+                            disabled={remaining <= 0}
+                            value={receiveQtys[item.id] ?? '0'}
+                            onChange={(e) =>
+                              setReceiveQtys((prev) => ({ ...prev, [item.id]: e.target.value }))
+                            }
+                            className="w-24 rounded border border-border px-2 py-1 text-end font-semibold"
+                          />
+                        </div>
                       </td>
                     </tr>
                   );
@@ -903,6 +1001,12 @@ export function PurchasesPage() {
           </form>
         )}
       </ModalDialog>
+
+      <BarcodeQrScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onDetected={handlePurchaseScan}
+      />
     </div>
   );
 }

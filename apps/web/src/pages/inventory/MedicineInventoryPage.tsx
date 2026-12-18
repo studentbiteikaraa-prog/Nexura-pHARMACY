@@ -12,7 +12,18 @@ import type {
   SafetyWarningSeverity,
   SupplierDto,
 } from '@pharmacy-erp/shared';
-import { Download, Edit3, Plus, Search, ShieldAlert, Tag, Trash2, Upload } from 'lucide-react';
+import {
+  Camera,
+  Download,
+  Edit3,
+  Plus,
+  Search,
+  ShieldAlert,
+  Tag,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { BarcodeQrScannerModal } from '@/components/pos/BarcodeQrScannerModal';
 import { DataTable, type DataTableColumn } from '@/components/shared/DataTable';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -83,6 +94,26 @@ export function MedicineInventoryPage() {
   // Bulk Import modal
   const [importOpen, setImportOpen] = useState(false);
   const [csvText, setCsvText] = useState('');
+  const [scannerOpen, setScannerOpen] = useState(false);
+
+  const handleInventoryScan = (code: string) => {
+    const q = code.trim().toLowerCase();
+    const match = medicines.find(
+      (m) =>
+        m.sku.toLowerCase() === q ||
+        (m.barcode ?? '').toLowerCase() === q ||
+        (m.qrIdentifier ?? '').toLowerCase() === q,
+    );
+    if (match) {
+      setSearch(code.trim());
+      pushToast(`Found: ${match.brandName}`, 'success');
+      return;
+    }
+    openCreateModal();
+    setBarcode(code.trim());
+    setQrIdentifier(code.trim());
+    pushToast(`New code scanned (${code.trim()}) — ready to add`, 'info');
+  };
 
   // Clinical Alternatives, Safety Warnings & Preferred Supplier modal
   const [clinicalMed, setClinicalMed] = useState<MedicineDto | null>(null);
@@ -522,6 +553,10 @@ export function MedicineInventoryPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={() => setScannerOpen(true)}>
+            <Camera className="h-3.5 w-3.5" />
+            <span>Scan QR / Barcode</span>
+          </Button>
           <Button variant="outline" size="sm" onClick={handleExportCsv}>
             <Download className="h-3.5 w-3.5" />
             <span>{t('inventory.exportCsv')}</span>
@@ -1197,6 +1232,12 @@ export function MedicineInventoryPage() {
           </div>
         </div>
       </ModalDialog>
+
+      <BarcodeQrScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onDetected={handleInventoryScan}
+      />
     </div>
   );
 }
